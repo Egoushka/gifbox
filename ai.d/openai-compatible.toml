@@ -1,0 +1,12 @@
+# Any OpenAI-style chat endpoint (OpenAI, OpenRouter, Ollama, LM Studio).
+# Set GIFBOX_AI_KEY. Point GIFBOX_AI_URL and GIFBOX_AI_MODEL elsewhere for a local or other host.
+id = "openai-compatible"
+free = false
+cost_per_call = 0.0005
+method = "POST"
+url = "${GIFBOX_AI_URL:-https://api.openai.com/v1/chat/completions}"
+body = '{"model":"${GIFBOX_AI_MODEL:-gpt-4o-mini}","max_tokens":300,"messages":[{"role":"user","content":{prompt}}]}'
+reply = "choices.0.message.content"
+[headers]
+Authorization = "Bearer ${GIFBOX_AI_KEY}"
+Content-Type = "application/json"

@@ -1,0 +1,13 @@
+# Free image generation over one GET. The result is a still image; edit it into a GIF with `gifbox edit` ops.
+id = "pollinations"
+free = true
+cost_per_call = 0.0
+[submit]
+method = "GET"
+url = "https://image.pollinations.ai/prompt/{prompt}"
+[submit.query]
+width = "512"
+height = "512"
+nologo = "true"
+[result]
+raw = true

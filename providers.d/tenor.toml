@@ -1,0 +1,39 @@
+# Tenor v2. Set TENOR_API_KEY (Google Cloud key with the Tenor API enabled).
+id = "tenor"
+name = "Tenor"
+kind = "http"
+free = true
+page_size = 12
+
+[search]
+url = "https://tenor.googleapis.com/v2/search"
+results = "results"
+[search.query]
+key = "${TENOR_API_KEY}"
+q = "{query}"
+limit = "{limit}"
+media_filter = "gif,tinygif"
+[search.fields]
+id = "id"
+url = "media_formats.gif.url"
+preview = "media_formats.tinygif.url"
+title = "content_description"
+width = "media_formats.gif.dims.0"
+height = "media_formats.gif.dims.1"
+tags = "tags"
+
+[trending]
+url = "https://tenor.googleapis.com/v2/featured"
+results = "results"
+[trending.query]
+key = "${TENOR_API_KEY}"
+limit = "{limit}"
+media_filter = "gif,tinygif"
+[trending.fields]
+id = "id"
+url = "media_formats.gif.url"
+preview = "media_formats.tinygif.url"
+title = "content_description"
+width = "media_formats.gif.dims.0"
+height = "media_formats.gif.dims.1"
+tags = "tags"

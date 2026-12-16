@@ -1,0 +1,24 @@
+[package]
+name = "gifbox-core"
+description = "gifbox engine: sources as config, taste from history, edits, generation"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+ab_glyph = "0.2.33"
+base64 = "0.23.1"
+dirs = "7.0.0"
+gif = "0.14.2"
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+toml = "1.2.3"
+ureq = { version = "3.6.0", features = ["json"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tiny_http = "0.12.0"

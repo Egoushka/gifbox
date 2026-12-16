@@ -1,0 +1,6 @@
+# Your own GIFs. Searches file names in this folder; set GIFBOX_FOLDER to point elsewhere.
+id = "local"
+name = "My folder"
+kind = "folder"
+free = true
+path = "${GIFBOX_FOLDER:-~/Pictures/gifs}"

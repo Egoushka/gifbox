@@ -1,0 +1,13 @@
+# OpenAI image API, base64 result. Set OPENAI_API_KEY.
+id = "openai-images"
+free = false
+cost_per_call = 0.04
+[submit]
+method = "POST"
+url = "https://api.openai.com/v1/images/generations"
+body = '{"model":"${GIFBOX_IMAGE_MODEL:-gpt-image-1}","prompt":{prompt},"size":"1024x1024","n":1}'
+[submit.headers]
+Authorization = "Bearer ${OPENAI_API_KEY}"
+Content-Type = "application/json"
+[result]
+b64 = "data.0.b64_json"

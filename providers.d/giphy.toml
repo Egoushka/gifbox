@@ -1,0 +1,37 @@
+# Giphy. Set GIPHY_API_KEY (free key: developers.giphy.com).
+id = "giphy"
+name = "Giphy"
+kind = "http"
+free = true
+page_size = 12
+
+[search]
+url = "https://api.giphy.com/v1/gifs/search"
+results = "data"
+[search.query]
+api_key = "${GIPHY_API_KEY}"
+q = "{query}"
+limit = "{limit}"
+rating = "pg-13"
+[search.fields]
+id = "id"
+url = "images.original.url"
+preview = "images.fixed_width.url"
+title = "title"
+width = "images.original.width"
+height = "images.original.height"
+
+[trending]
+url = "https://api.giphy.com/v1/gifs/trending"
+results = "data"
+[trending.query]
+api_key = "${GIPHY_API_KEY}"
+limit = "{limit}"
+rating = "pg-13"
+[trending.fields]
+id = "id"
+url = "images.original.url"
+preview = "images.fixed_width.url"
+title = "title"
+width = "images.original.width"
+height = "images.original.height"
