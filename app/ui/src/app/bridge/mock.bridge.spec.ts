@@ -1,0 +1,71 @@
+import { MockBridge } from './mock.bridge';
+import { chooseBridge } from '../app.config';
+
+describe('MockBridge', () => {
+  it('ranks by the words asked for and says which source was skipped, naming the variable', async () => {
+    const b = new MockBridge({ latency: 0 });
+    const out = await b.search('happy dance');
+    expect(out.hits.length).toBeGreaterThan(0);
+    expect(out.hits[0].title.toLowerCase()).toContain('dance');
+    expect(out.skipped).toEqual([{ provider: 'tenor', reason: 'needs TENOR_API_KEY' }]);
+  });
+
+  it('finds nothing for words no GIF has', async () => {
+    const b = new MockBridge({ latency: 0 });
+    expect((await b.search('zzzz qqqq')).hits).toEqual([]);
+  });
+
+  it('records a pick and its copy with a reason, newest first', async () => {
+    const b = new MockBridge({ latency: 0, empty: true });
+    const top = (await b.search('facepalm')).hits[0];
+    const made = await b.pick(top.id, { copy: true, reason: 'picked #1 for "facepalm"' });
+    expect(made.copied).toBe(true);
+    expect(b.clipboard).toBe(top.id);
+    const kinds = (await b.history()).map((e) => e.kind);
+    expect(kinds.slice(0, 3)).toEqual(['copy', 'pick', 'search']);
+    expect((await b.history('copy'))[0].reason).toBe('picked #1 for "facepalm"');
+  });
+
+  it('credits an idea variant in the lab when it is searched and picked', async () => {
+    const b = new MockBridge({ latency: 0, empty: true });
+    const [v] = await b.ideas('happy dance');
+    const hit = (await b.search(v.text, { via: v.id })).hits[0];
+    await b.pick(hit.id, { copy: true, via: v.id });
+    const row = (await b.lab()).find((r) => r.variant === v.id);
+    expect(row).toMatchObject({ searched: 1, picked: 1 });
+  });
+
+  it('has no taste before any history, and builds it from what was picked', async () => {
+    const b = new MockBridge({ latency: 0, empty: true });
+    expect((await b.taste()).events_seen).toBe(0);
+    const hit = (await b.search('victory')).hits[0];
+    await b.pick(hit.id, { copy: true });
+    const p = await b.taste();
+    expect(p.events_seen).toBeGreaterThan(0);
+    expect(p.likes.map((l) => l[0])).toContain('victory');
+  });
+
+  it('previews an edit without recording it, and records the edit when it is made', async () => {
+    const b = new MockBridge({ latency: 0, empty: true });
+    const g = (await b.search('happy')).hits[0];
+    const before = (await b.history()).length;
+    const p = await b.preview(g.id, [{ op: 'caption', top: 'HI' }]);
+    expect(p.src).toContain('data:');
+    expect((await b.history()).length).toBe(before);
+    await b.edit(g.id, [{ op: 'caption', top: 'HI' }], { copy: false });
+    expect((await b.history('edit')).length).toBe(1);
+  });
+
+  it('adds a generation cost to the spend ledger as a plain number', async () => {
+    const b = new MockBridge({ latency: 0, empty: true });
+    await b.generate('a cat', { generator: 'openai-images', enhance: false, copy: true });
+    expect((await b.spend()).reduce((a, r) => a + r.cost, 0)).toBeCloseTo(0.04);
+  });
+});
+
+describe('chooseBridge', () => {
+  it('uses the mock in a browser and the Tauri bridge when Tauri injects its internals', () => {
+    expect(chooseBridge({ location: { search: '' } }).kind).toBe('mock');
+    expect(chooseBridge({ __TAURI_INTERNALS__: {} }).kind).toBe('tauri');
+  });
+});

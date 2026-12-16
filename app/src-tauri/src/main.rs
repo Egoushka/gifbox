@@ -1,0 +1,176 @@
+// A release build on Windows should not open a console window.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod views;
+
+use gifbox_core::edit::Op;
+use gifbox_core::Engine;
+use serde_json::Value;
+use tauri::{Emitter, Manager};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_opener::OpenerExt;
+
+type R = Result<Value, String>;
+
+/// Run one engine call on a blocking thread with its own `Engine` (the SQLite connection stays on that thread).
+async fn run<F>(f: F) -> R
+where
+    F: FnOnce(&Engine) -> gifbox_core::Result<Value> + Send + 'static,
+{
+    tauri::async_runtime::spawn_blocking(move || {
+        views::open().and_then(|e| f(&e)).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn search(query: String, via: Option<String>, reason: Option<String>) -> R {
+    run(move |e| views::search(e, &query, via, reason)).await
+}
+
+#[tauri::command]
+async fn fresh() -> R {
+    run(views::fresh).await
+}
+
+#[tauri::command]
+async fn surprise(query: String) -> R {
+    run(move |e| views::surprise(e, &query)).await
+}
+
+#[tauri::command]
+async fn pick(id: String, copy: bool, via: Option<String>, reason: Option<String>) -> R {
+    run(move |e| views::pick(e, &id, copy, via, reason)).await
+}
+
+#[tauri::command]
+async fn skip(id: String, reason: Option<String>) -> R {
+    run(move |e| views::skip(e, &id, reason)).await
+}
+
+#[tauri::command]
+async fn favorite(id: String, on: bool, reason: Option<String>) -> R {
+    run(move |e| views::favorite(e, &id, on, reason)).await
+}
+
+#[tauri::command]
+async fn favorites() -> R {
+    run(views::favorites).await
+}
+
+#[tauri::command]
+async fn ideas(query: String, reason: Option<String>) -> R {
+    run(move |e| views::ideas(e, &query, reason)).await
+}
+
+#[tauri::command]
+async fn edit(gif: String, steps: Vec<Op>, copy: bool, preview: bool, reason: Option<String>) -> R {
+    run(move |e| views::edit(e, &gif, steps, copy, preview, reason)).await
+}
+
+#[tauri::command]
+async fn meme(template: String, top: Option<String>, bottom: Option<String>, copy: bool, reason: Option<String>) -> R {
+    run(move |e| views::meme(e, &template, top, bottom, copy, reason)).await
+}
+
+#[tauri::command]
+async fn templates() -> R {
+    run(views::templates).await
+}
+
+#[tauri::command]
+async fn generate(prompt: String, generator: Option<String>, enhance: bool, copy: bool, reason: Option<String>) -> R {
+    run(move |e| views::generate(e, &prompt, generator, enhance, copy, reason)).await
+}
+
+#[tauri::command]
+async fn history(kind: Option<String>) -> R {
+    run(move |e| views::history(e, kind)).await
+}
+
+#[tauri::command]
+async fn gifs(ids: Vec<String>) -> R {
+    run(move |e| views::gifs(e, ids)).await
+}
+
+#[tauri::command]
+async fn taste() -> R {
+    run(views::taste).await
+}
+
+#[tauri::command]
+async fn lab() -> R {
+    run(views::lab).await
+}
+
+#[tauri::command]
+async fn spend() -> R {
+    run(views::spend).await
+}
+
+#[tauri::command]
+async fn doctor() -> R {
+    run(views::doctor).await
+}
+
+#[tauri::command]
+async fn defs() -> R {
+    run(views::defs).await
+}
+
+/// Open one of the definition folders (or the config or data root) in the file manager.
+#[tauri::command]
+fn open_folder(app: tauri::AppHandle, name: String) -> Result<(), String> {
+    let path = views::folder(&name).ok_or_else(|| format!("no such folder: {name}"))?;
+    std::fs::create_dir_all(&path).map_err(|e| e.to_string())?;
+    app.opener()
+        .open_path(path.to_string_lossy(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn hide_window(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.hide().map_err(|e| e.to_string())
+}
+
+fn summon(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+    // The UI listens for this to go to Search and focus the box.
+    let _ = app.emit("summon", ());
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_opener::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| {
+                    if event.state() == ShortcutState::Pressed {
+                        summon(app);
+                    }
+                })
+                .build(),
+        )
+        .setup(|app| {
+            // Cached GIFs live under the data dir, wherever `GIFBOX_HOME` puts it: let the UI load them.
+            let dirs = gifbox_core::Dirs::from_env();
+            let _ = app.asset_protocol_scope().allow_directory(&dirs.data, true);
+            let key = std::env::var("GIFBOX_HOTKEY").unwrap_or_else(|_| "CommandOrControl+Shift+G".into());
+            if let Err(e) = app.global_shortcut().register(key.as_str()) {
+                // Another app may own the combination: say so, keep running, the window still opens normally.
+                eprintln!("gifbox: could not register hotkey {key}: {e}. Set GIFBOX_HOTKEY to another combination.");
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            search, fresh, surprise, pick, skip, favorite, favorites, ideas, edit, meme, templates, generate,
+            history, gifs, taste, lab, spend, doctor, defs, open_folder, hide_window
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running gifbox");
+}
