@@ -1,0 +1,9 @@
+node_modules/
+ui/dist/
+ui/.angular/
+src-tauri/target/
+src-tauri/gen/
+# the rendered check writes a screenshot per screen; only these two are kept
+ui/e2e-screenshots/*
+!ui/e2e-screenshots/search.png
+!ui/e2e-screenshots/editor.png
