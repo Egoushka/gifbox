@@ -2,8 +2,15 @@
 
 A desktop window over the same engine the `gifbox` CLI uses: a Tauri 2 shell (`ui/src-tauri/`) around an Angular UI (`ui/`).
 Press the global hotkey (default `Ctrl/Cmd+Shift+G`, change it with `GIFBOX_HOTKEY`), type, press Enter: the best match is on
-your clipboard and the window hides. `Alt+1` to `Alt+9` picks another hit, `Esc` hides the window. On macOS the red close
-button hides the window and the dock icon brings it back; on Windows the close button quits.
+your clipboard and the window hides. `Alt+1` to `Alt+9` picks another hit, `Esc` hides the window. `Ctrl/Cmd+K` opens
+the command palette. Navigation sits in a top bar rather than a side rail. The Search landing lists recent searches,
+quick actions, and a setup banner until the install is ready. On macOS the red close button hides the window and the dock
+icon brings it back; on Windows the close button quits.
+
+Settings is the setup hub: it shows readiness checks with fix links, masked write-only fields for every source, AI,
+folder and hotkey variable, clear buttons for stored keys, a one-click local GIF folder creator, hotkey reload, the
+installed provider/AI/generator/template catalog, and buttons to open the definition folders. Values live in
+`<config>/env` (0600) and are never shown again after saving; process environment variables still win.
 
 Windows installers (`.exe`, `.msi`) and a universal macOS disk image (Apple Silicon and Intel) are built on every push
 to `main` by `.github/workflows/release.yml` and published to the rolling `latest` release automatically; `v*` tags make a

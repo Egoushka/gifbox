@@ -60,8 +60,16 @@ Every push to `main` builds installers in GitHub Actions and updates the
 and Intel plus Windows `.exe` and `.msi` installers. `v*` tags publish a versioned release as well.
 
 Press `Cmd+Shift+G` on macOS or `Ctrl+Shift+G` on Windows (`GIFBOX_HOTKEY` changes it), type, press Enter: the GIF
-lands on the clipboard and the window hides. `Esc` hides it; the hotkey or the dock icon brings it back. The red close
-button hides the window on macOS (`Cmd+Q` quits); on Windows it quits.
+lands on the clipboard and the window hides. `Esc` hides it; the hotkey or the dock icon brings it back. `Cmd+K` or
+`Ctrl+K` opens a command palette for jumping to any screen or quick action. The top bar shows setup health; Settings
+manages keys in masked fields, clears stored keys, creates the local GIF folder, reloads the hotkey, and opens the
+definition folders. On macOS the red close button hides the window (`Cmd+Q` quits); on Windows it quits.
+
+Setup and management live inside the app. The top bar shows a setup-health pill, the landing screen offers recent searches
+and quick actions, and Settings has a readiness checklist plus grouped fields for GIF sources, the local GIF folder, AI
+helpers, image generation and the global hotkey. Keys stay masked and write-only, stored keys can be cleared, the local
+GIF folder can be created in one click, and hotkey changes apply as soon as they are saved. No config files need editing
+by hand.
 
 Build from source on either system:
 

@@ -1,6 +1,6 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { BRIDGE, Bridge } from './bridge/bridge';
-import { Gif, Hit, Made, SearchOut, Variant } from './bridge/types';
+import { Check, Gif, Hit, Made, SearchOut, Variant } from './bridge/types';
 
 export type View = 'search' | 'editor' | 'generate' | 'history' | 'taste' | 'lab' | 'settings';
 
@@ -35,6 +35,9 @@ export class Hub {
   readonly favs = signal<ReadonlySet<string>>(new Set());
   /** Bumped when the search box should take focus (summon, nav to Search). */
   readonly focusSearch = signal(0);
+  /** Last doctor report, shared by the top bar, Search and Settings. */
+  readonly checks = signal<Check[] | null>(null);
+  readonly pendingChecks = computed(() => (this.checks() ?? []).filter((c) => c.level !== 'ok'));
 
   private seq = 0;
   private running = false;
@@ -48,12 +51,23 @@ export class Hub {
       () => {},
     );
     this.bridge.onSummon(() => this.summon()).catch(() => {});
+    void this.refreshChecks();
   }
 
   go(v: View) {
     this.view.set(v);
-   
     if (v === 'search') this.focusSearch.update((n) => n + 1);
+    if (v === 'settings') void this.refreshChecks();
+  }
+
+  async refreshChecks(): Promise<Check[]> {
+    try {
+      const checks = await this.bridge.doctor();
+      this.checks.set(checks);
+      return checks;
+    } catch {
+      return this.checks() ?? [];
+    }
   }
 
   summon() {

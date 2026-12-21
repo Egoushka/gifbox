@@ -1,4 +1,4 @@
-import { Component, ElementRef, effect, inject, viewChild } from '@angular/core';
+import { Component, ElementRef, effect, inject, signal, viewChild } from '@angular/core';
 import { Hub } from '../hub';
 import { GifCard } from '../ui/gif-card';
 import { Icon } from '../ui/icon';
@@ -44,8 +44,9 @@ import { Icon } from '../ui/icon';
             @for (s of out.skipped; track s.provider) {
               <b>{{ s.provider }}</b> ({{ s.reason }})@if ($last) {.} @else {, }
             }
-            Set the variable to add it. Everything else was searched.
+            Everything else was searched.
           </span>
+          <button type="button" class="link" (click)="hub.go('settings')" data-testid="skipped-setup">Open Settings</button>
         </div>
       }
       @if (out.hits.length) {
@@ -56,25 +57,92 @@ import { Icon } from '../ui/icon';
           }
         </section>
       } @else if (!hub.busy()) {
-        <p class="empty">Nothing found{{ hub.shown() ? ' for "' + hub.shown() + '"' : '' }}. Try other ideas, or a simpler word.</p>
+        <div class="empty-state" data-testid="empty-results">
+          <p class="empty">Nothing found{{ hub.shown() ? ' for "' + hub.shown() + '"' : '' }}.</p>
+          <div class="row center">
+            <button type="button" class="btn" (click)="hub.go('generate')"><gb-icon name="generate" /> Generate it instead</button>
+            <button type="button" class="btn" (click)="hub.favourites()"><gb-icon name="star" /> Check favourites</button>
+          </div>
+        </div>
       }
     } @else {
-      <div class="hello">
+      <div class="hello" data-testid="hello">
+        <p class="eyebrow">The GIF you mean, on demand</p>
         <h1>What should it say?</h1>
-        <p>Type, press <kbd>Enter</kbd> and the best match is on your clipboard. <kbd>Alt</kbd>+<kbd>1</kbd> to <kbd>9</kbd> picks another; <kbd>Esc</kbd> hides this window.</p>
+        <p>Type, press <kbd>Enter</kbd> and the best match is on your clipboard. <kbd>Alt</kbd>+<kbd>1</kbd> to <kbd>9</kbd> picks another; <kbd>Esc</kbd> hides this window. Press <kbd>⌘K</kbd> to jump anywhere.</p>
+        @if (recent().length) {
+          <div class="recent" data-testid="recent">
+            <span class="muted">Recent</span>
+            @for (q of recent(); track q) {
+              <button type="button" class="chip" (click)="pickRecent(q)">{{ q }}</button>
+            }
+          </div>
+        }
       </div>
+
+      @if (hub.pendingChecks().length) {
+        <section class="setup-banner" data-testid="setup-banner">
+          <span class="banner-icon"><gb-icon name="alert" /></span>
+          <div>
+            <b>{{ hub.pendingChecks().length }} things to finish setup</b>
+            <p>Add keys for sources and AI, choose your local GIF folder, or check what is installed. No config files needed.</p>
+          </div>
+          <button type="button" class="btn primary" (click)="hub.go('settings')">Open setup</button>
+        </section>
+      }
+
+      <section class="launchpad" aria-label="Things to do next">
+        <button type="button" class="launch" data-testid="launch-generate" (click)="hub.go('generate')">
+          <span class="launch-icon"><gb-icon name="generate" /></span>
+          <b>Generate a GIF</b>
+          <small>Describe something that does not exist yet and make it.</small>
+        </button>
+        <button type="button" class="launch" data-testid="launch-editor" (click)="hub.go('editor')">
+          <span class="launch-icon"><gb-icon name="editor" /></span>
+          <b>Edit or meme</b>
+          <small>Captions, speed, reverse, boomerang or a ready template.</small>
+        </button>
+        <button type="button" class="launch" data-testid="launch-history" (click)="hub.go('history')">
+          <span class="launch-icon"><gb-icon name="history" /></span>
+          <b>Pick up where you left off</b>
+          <small>Search your history, reuse a GIF or undo the last step.</small>
+        </button>
+        <button type="button" class="launch" data-testid="launch-settings" (click)="hub.go('settings')">
+          <span class="launch-icon"><gb-icon name="settings" /></span>
+          <b>Set up gifbox</b>
+          <small>{{ hub.pendingChecks().length ? hub.pendingChecks().length + ' checks need attention.' : 'Everything is ready. Review keys and sources.' }}</small>
+        </button>
+      </section>
     }
   `,
 })
 export class Search {
   protected readonly hub = inject(Hub);
   private readonly box = viewChild.required<ElementRef<HTMLInputElement>>('box');
+  protected readonly recent = signal<string[]>([]);
 
   constructor() {
     effect(() => {
       this.hub.focusSearch();
       queueMicrotask(() => this.box().nativeElement.focus());
     });
+    this.hub.bridge.history('search').then((events) => {
+      const seen = new Set<string>();
+      const queries: string[] = [];
+      for (const e of events) {
+        const q = e.query?.trim();
+        if (!q || seen.has(q.toLowerCase())) continue;
+        seen.add(q.toLowerCase());
+        queries.push(q);
+        if (queries.length >= 6) break;
+      }
+      this.recent.set(queries);
+    }, () => {});
+  }
+
+  protected pickRecent(q: string) {
+    this.hub.query.set(q);
+    void this.hub.search(q);
   }
 
   private pickAt(i: number) {

@@ -85,6 +85,24 @@ describe('MockBridge', () => {
     expect(await b.undo('empty')).not.toBeNull(); // drops the search before it
     expect(await b.undo('again')).toBeNull();
   });
+
+  it('prepares the local folder, clears keys, and applies a saved hotkey', async () => {
+    const b = new MockBridge({ latency: 0 });
+    expect((await b.defs()).env['GIPHY_API_KEY']).toBe(false);
+    await b.saveEnv([{ name: 'GIPHY_API_KEY', value: 'mock-key' }]);
+    expect((await b.defs()).env['GIPHY_API_KEY']).toBe(true);
+    expect((await b.doctor()).find((c) => c.what === 'provider giphy')?.level).toBe('ok');
+    await b.clearEnv(['GIPHY_API_KEY']);
+    expect((await b.defs()).env['GIPHY_API_KEY']).toBe(false);
+    const folder = await b.prepareFolder();
+    expect(folder.path).toBe('~/Pictures/gifs');
+    expect((await b.defs()).env['GIFBOX_FOLDER']).toBe(true);
+    expect((await b.doctor()).find((c) => c.what === 'provider local')?.level).toBe('ok');
+    await b.saveEnv([{ name: 'GIFBOX_HOTKEY', value: 'Alt+Space' }]);
+    expect(await b.reloadHotkey()).toBe('Alt+Space');
+    await b.clearEnv(['GIFBOX_HOTKEY']);
+    expect(await b.reloadHotkey()).toBe('CommandOrControl+Shift+G');
+  });
 });
 
 describe('chooseBridge', () => {

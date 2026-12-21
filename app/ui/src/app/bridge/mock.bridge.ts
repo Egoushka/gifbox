@@ -90,8 +90,12 @@ export class MockBridge implements Bridge {
   /** What the pretend clipboard holds, for tests. */
   clipboard: string | null = null;
   private env: Record<string, boolean> = {
-    GIPHY_API_KEY: false, TENOR_API_KEY: false, OPENAI_API_KEY: false, ANTHROPIC_API_KEY: false, GIFBOX_FOLDER: false,
+    GIPHY_API_KEY: false, TENOR_API_KEY: false, OPENAI_API_KEY: false, ANTHROPIC_API_KEY: false, GIFBOX_AI_KEY: false,
+    GIFBOX_AI_URL: false, GIFBOX_AI_MODEL: false, GIFBOX_ANTHROPIC_MODEL: false, GIFBOX_IMAGE_MODEL: false,
+    GIFBOX_FOLDER: false, GIFBOX_HOTKEY: false,
   };
+  private folderPath: string | null = null;
+  private hotkey = 'CommandOrControl+Shift+G';
   private latency: number;
 
   constructor(o: MockOptions = {}) {
@@ -394,13 +398,27 @@ export class MockBridge implements Bridge {
   }
 
   async doctor(): Promise<Check[]> {
+    const ready = (name: string) => !!this.env[name];
     return this.tick<Check[]>([
-      { level: 'ok', what: 'provider giphy', msg: 'ready, free' },
-      { level: 'ok', what: 'provider local', msg: 'ready, free' },
-      { level: 'warn', what: 'provider tenor', msg: 'skipped: needs TENOR_API_KEY (set the variable to enable)' },
-      { level: 'warn', what: 'ai anthropic', msg: 'needs ANTHROPIC_API_KEY' },
+      ready('GIPHY_API_KEY')
+        ? { level: 'ok', what: 'provider giphy', msg: 'ready, free' }
+        : { level: 'warn', what: 'provider giphy', msg: 'skipped: needs GIPHY_API_KEY (set the variable to enable)' },
+      ready('GIFBOX_FOLDER')
+        ? { level: 'ok', what: 'provider local', msg: 'ready, free' }
+        : { level: 'warn', what: 'provider local', msg: 'folder ~/Pictures/gifs does not exist yet; nothing to search' },
+      ready('TENOR_API_KEY')
+        ? { level: 'ok', what: 'provider tenor', msg: 'ready, free' }
+        : { level: 'warn', what: 'provider tenor', msg: 'skipped: needs TENOR_API_KEY (set the variable to enable)' },
+      ready('ANTHROPIC_API_KEY')
+        ? { level: 'ok', what: 'ai anthropic', msg: 'ready' }
+        : { level: 'warn', what: 'ai anthropic', msg: 'skipped: needs ANTHROPIC_API_KEY' },
+      ready('GIFBOX_AI_KEY')
+        ? { level: 'ok', what: 'ai openai-compatible', msg: 'ready' }
+        : { level: 'warn', what: 'ai openai-compatible', msg: 'skipped: needs GIFBOX_AI_KEY' },
       { level: 'ok', what: 'generator pollinations', msg: 'ready, free' },
-      { level: 'warn', what: 'generator openai-images', msg: 'needs OPENAI_API_KEY' },
+      ready('OPENAI_API_KEY')
+        ? { level: 'ok', what: 'generator openai-images', msg: 'ready' }
+        : { level: 'warn', what: 'generator openai-images', msg: 'skipped: needs OPENAI_API_KEY' },
       { level: 'ok', what: 'clipboard', msg: 'mock bridge: copies are pretend' },
     ]);
   }
@@ -431,9 +449,32 @@ export class MockBridge implements Bridge {
 
   async saveEnv(entries: EnvEntry[]): Promise<void> {
     for (const e of entries) {
-      if (e.name in this.env && e.value.trim()) this.env[e.name] = true;
+      if (!(e.name in this.env) || !e.value.trim()) continue;
+      this.env[e.name] = true;
+      if (e.name === 'GIFBOX_FOLDER') this.folderPath = e.value.trim();
+      if (e.name === 'GIFBOX_HOTKEY') this.hotkey = e.value.trim();
     }
     return this.tick(undefined);
+  }
+
+  async clearEnv(names: string[]): Promise<void> {
+    for (const n of names) {
+      if (n in this.env) this.env[n] = false;
+      if (n === 'GIFBOX_FOLDER') this.folderPath = null;
+      if (n === 'GIFBOX_HOTKEY') this.hotkey = 'CommandOrControl+Shift+G';
+    }
+    return this.tick(undefined);
+  }
+
+  async prepareFolder(path?: string): Promise<{ path: string }> {
+    const chosen = path?.trim() || this.folderPath || '~/Pictures/gifs';
+    this.folderPath = chosen;
+    this.env['GIFBOX_FOLDER'] = true;
+    return this.tick({ path: chosen });
+  }
+
+  async reloadHotkey(): Promise<string> {
+    return this.tick(this.hotkey);
   }
 
   src(g: Gif): string {
