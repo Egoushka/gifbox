@@ -4,6 +4,6 @@
 
 - Engine: definition files for sources, AI helpers, generators and meme templates; taste from history; idea variants and
   lab; GIF edit engine; content-addressed cache; event history with reasons; spend ledger.
-- CLI: `search`, `fresh`, `surprise`, `pick`, `skip`, `fav`, `ideas`, `edit`, `meme`, `gen`, `history`, `taste`, `lab`,
-  `spend`, `doctor`, `providers`, `templates`.
-- Desktop app: Tauri 2 shell with an Angular UI.
+- CLI: `search`, `fresh`, `surprise`, `pick`, `skip`, `fav`, `ideas`, `edit`, `meme`, `gen`, `history` (with `--find`),
+  `undo`, `taste`, `lab`, `spend`, `doctor`, `providers`, `templates`.
+- Desktop app: Tauri 2 shell with an Angular UI; history can be searched, reused and undone.

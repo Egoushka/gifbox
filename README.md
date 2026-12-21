@@ -38,6 +38,7 @@ export GIPHY_API_KEY=...        # free key from developers.giphy.com
 gifbox doctor                    # which sources are ready, which variable each missing one needs
 gifbox search "facepalm" --copy  # copies the top hit
 gifbox ideas "facepalm" --search # try other phrasings; pick one with: gifbox pick ID --via VARIANT --copy
+gifbox history --find facepalm  # find a past step; use it again with `pick`, or undo the newest with `gifbox undo`
 ```
 
 `doctor` exits 1 when a definition file is malformed and names the file and the field. A source without its variable is
@@ -86,7 +87,7 @@ Variables: `{query}`, `{limit}`, `{prompt}`, `{job}`, and `${ENV}` or `${ENV:-fa
 | `ideas` | Other phrasings, each one an experiment |
 | `edit`, `meme` | Caption, speed, reverse, boomerang, resize; meme from a template |
 | `gen` | Run a generator; `--enhance` lets an AI helper rewrite the prompt first |
-| `history`, `taste`, `lab`, `spend` | What happened, what it learned, which phrasing won, what it cost |
+| `history`, `undo`, `taste`, `lab`, `spend` | What happened (find or filter it), undo the newest step, what it learned, which phrasing won, what it cost |
 | `doctor`, `providers`, `templates` | Validate and list definition files |
 
 Add `--json` to any command for machine-readable output.
