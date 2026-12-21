@@ -1,7 +1,7 @@
 import { InjectionToken } from '@angular/core';
 import {
-  Check, Defs, EnvEntry, Gif, GifEvent, LabRow, LedgerRow, Made, Op, PreviewOut, Profile, SearchOut, SearchParams,
-  Template, Variant,
+  Check, Collection, Defs, EnvEntry, Gif, GifEvent, LabRow, LedgerRow, LibraryItem, Made, Op, PreviewOut, Profile,
+  SearchOut, SearchParams, Template, Variant,
 } from './types';
 
 /** Everything the UI may ask of gifbox. One implementation talks to the Rust engine, one fakes it in memory. */
@@ -16,6 +16,19 @@ export interface Bridge {
   skip(id: string, reason?: string): Promise<void>;
   favorite(id: string, on: boolean, reason?: string): Promise<void>;
   favorites(): Promise<Gif[]>;
+  /** Saved favorites, things made here, and anything filed in a collection. */
+  library(find?: string): Promise<LibraryItem[]>;
+  collections(): Promise<Collection[]>;
+  createCollection(name: string, reason?: string): Promise<Collection>;
+  renameCollection(id: string, name: string, reason?: string): Promise<Collection>;
+  deleteCollection(id: string, reason?: string): Promise<void>;
+  setCollectionItem(collectionId: string, gifId: string, on: boolean, reason?: string): Promise<void>;
+  /** Copy the file into Downloads; returns where it landed. */
+  exportItem(id: string, reason?: string): Promise<Made>;
+  /** Notices dismissed forever, persisted across restarts. */
+  ignoredNotices(): Promise<string[]>;
+  /** Dismiss (or restore) one notice id forever. Returns the full ignored list. */
+  ignoreNotice(id: string, on: boolean, reason?: string): Promise<string[]>;
   ideas(query: string): Promise<Variant[]>;
 
   /** Render an edit without recording it (live preview). */

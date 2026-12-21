@@ -1,0 +1,24 @@
+# Openverse pictures. No key needed; results are still images, memes and reaction photos.
+id = "openverse"
+name = "Openverse pictures"
+kind = "http"
+free = true
+page_size = 8
+media = "image"
+
+[search]
+url = "https://api.openverse.org/v1/images/"
+results = "results"
+[search.headers]
+User-Agent = "memebox/0.1 (personal meme tool)"
+[search.query]
+q = "{query}"
+page_size = "{limit}"
+[search.fields]
+id = "id"
+url = "url"
+preview = "thumbnail"
+title = "title"
+width = "width"
+height = "height"
+tags = "tags"

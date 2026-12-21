@@ -92,6 +92,90 @@ pub fn favorites(e: &Engine) -> Result<Value> {
     to(&e.favorites()?)
 }
 
+/// Saved favorites, things made here, and anything sorted into a collection.
+pub fn library(e: &Engine, find: Option<String>) -> Result<Value> {
+    to(&e.library(find.as_deref())?)
+}
+
+pub fn collections(e: &Engine) -> Result<Value> {
+    to(&e.collections()?)
+}
+
+pub fn create_collection(e: &Engine, name: &str, reason: Option<String>) -> Result<Value> {
+    to(&e.create_collection(
+        name,
+        &reason.unwrap_or_else(|| format!("created collection \"{}\"", name.trim())),
+    )?)
+}
+
+pub fn rename_collection(
+    e: &Engine,
+    id: &str,
+    name: &str,
+    reason: Option<String>,
+) -> Result<Value> {
+    to(&e.rename_collection(
+        id,
+        name,
+        &reason.unwrap_or_else(|| format!("renamed collection to \"{}\"", name.trim())),
+    )?)
+}
+
+pub fn delete_collection(e: &Engine, id: &str, reason: Option<String>) -> Result<Value> {
+    e.delete_collection(
+        id,
+        &reason.unwrap_or_else(|| format!("deleted collection {id}")),
+    )?;
+    Ok(Value::Null)
+}
+
+pub fn set_collection_item(
+    e: &Engine,
+    collection: &str,
+    gif: &str,
+    on: bool,
+    reason: Option<String>,
+) -> Result<Value> {
+    e.set_collection_item(
+        collection,
+        gif,
+        on,
+        &reason.unwrap_or_else(|| {
+            if on {
+                "filed into a collection".into()
+            } else {
+                "removed from a collection".into()
+            }
+        }),
+    )?;
+    Ok(Value::Null)
+}
+
+/// Copy a kept item into Downloads; returns where it landed.
+pub fn export(e: &Engine, id: &str, reason: Option<String>) -> Result<Value> {
+    let (g, path) = e.export(id, &reason.unwrap_or_else(|| "exported a copy".into()))?;
+    Ok(json!({"gif": g, "path": path, "copied": false, "note": null}))
+}
+
+pub fn ignored_notices(e: &Engine) -> Result<Value> {
+    to(&e.ignored_notices()?)
+}
+
+pub fn ignore_notice(e: &Engine, id: &str, on: bool, reason: Option<String>) -> Result<Value> {
+    let ids = e.ignore_notice(
+        id,
+        on,
+        &reason.unwrap_or_else(|| {
+            if on {
+                "dismissed forever".into()
+            } else {
+                "showed a dismissed notice again".into()
+            }
+        }),
+    )?;
+    to(&ids)
+}
+
 pub fn ideas(e: &Engine, query: &str, reason: Option<String>) -> Result<Value> {
     to(&e.ideas(
         query,
@@ -270,6 +354,11 @@ mod tests {
         assert_eq!(defs(&e).unwrap()["folders"].as_array().unwrap().len(), 4);
         assert_eq!(defs(&e).unwrap()["env"]["GIPHY_API_KEY"], false);
         assert!(favorites(&e).unwrap().is_array());
+        assert!(library(&e, None).unwrap().as_array().unwrap().is_empty());
+        assert!(collections(&e).unwrap().as_array().unwrap().is_empty());
+        assert!(ignored_notices(&e).unwrap().as_array().unwrap().is_empty());
+        assert_eq!(ignore_notice(&e, "setup", true, None).unwrap()[0], "setup");
+        assert_eq!(ignored_notices(&e).unwrap()[0], "setup");
         assert!(gifs(&e, vec!["nope".into()]).unwrap().as_array().unwrap().is_empty());
         assert!(surprise(&e, "").unwrap().is_null());
     }

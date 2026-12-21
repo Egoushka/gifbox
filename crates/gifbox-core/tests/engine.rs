@@ -3,6 +3,7 @@
 
 use base64::Engine as _;
 use gifbox_core::edit::Op;
+use gifbox_core::store::MediaKind;
 use gifbox_core::{Dirs, Engine, SearchOpts};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -116,6 +117,15 @@ fn engine_with(files: &[(&str, &str, String)]) -> (Engine, tempfile::TempDir) {
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(d.join(name), text).unwrap();
     }
+    // Keep tests offline and deterministic: the live picture source stays off unless a test opts in.
+    if !files
+        .iter()
+        .any(|(dir, name, _)| *dir == "providers.d" && *name == "openverse.toml")
+    {
+        let d = dirs.config.join("providers.d");
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("openverse.toml"), "id = \"openverse\"\nenabled = false\nkind = \"http\"\npage_size = 1\n[search]\nurl = \"http://127.0.0.1:9/\"\nresults = \"results\"\n[search.fields]\nid = \"id\"\nurl = \"url\"\n").unwrap();
+    }
     (Engine::open(dirs).unwrap(), tmp)
 }
 
@@ -176,6 +186,11 @@ fn env_file_supplies_keys_for_providers_and_doctor() {
     std::fs::write(
         dirs.config.join("providers.d/mock.toml"),
         provider_file(m.port, extra),
+    )
+    .unwrap();
+    std::fs::write(
+        dirs.config.join("providers.d/openverse.toml"),
+        "id = \"openverse\"\nenabled = false\nkind = \"http\"\npage_size = 1\n[search]\nurl = \"http://127.0.0.1:9/\"\nresults = \"results\"\n[search.fields]\nid = \"id\"\nurl = \"url\"\n",
     )
     .unwrap();
     std::fs::write(
@@ -461,6 +476,140 @@ fn undo_drops_newest_step_restores_state_and_records_why() {
         .unwrap()
         .is_empty());
     assert!(e.undo("nothing left").unwrap().is_none());
+}
+
+#[test]
+fn folder_provider_searches_pictures_and_still_edit_stays_png() {
+    let tmp = tempfile::tempdir().unwrap();
+    let folder = tmp.path().join("mine");
+    std::fs::create_dir_all(&folder).unwrap();
+    let png_path = folder.join("happy-cat.png");
+    let mut pixels = vec![0u8; 20 * 12 * 3];
+    for (i, px) in pixels.chunks_exact_mut(3).enumerate() {
+        px.copy_from_slice(&[(i * 7) as u8, 120, 200]);
+    }
+    image::save_buffer_with_format(
+        &png_path,
+        &pixels,
+        20,
+        12,
+        image::ColorType::Rgb8,
+        image::ImageFormat::Png,
+    )
+    .unwrap();
+    std::fs::write(folder.join("dance-loop.gif"), gif_bytes(2)).unwrap();
+    let def = format!(
+        "id = \"mine\"\nkind = \"folder\"\npath = '{}'\n",
+        folder.display()
+    );
+    let (e, _t) = engine_with(&[("providers.d", "mine.toml", def)]);
+    let out = e.search("cat", &SearchOpts::default()).unwrap();
+    assert_eq!(out.hits.len(), 1);
+    assert_eq!(out.hits[0].gif.title, "happy cat");
+    assert_eq!(out.hits[0].gif.kind, MediaKind::Image);
+
+    let (edited, path) = e
+        .edit(
+            &out.hits[0].gif.id,
+            &[
+                Op::Rotate { degrees: 90 },
+                Op::Flip {
+                    horizontal: true,
+                    vertical: false,
+                },
+                Op::Adjust {
+                    brightness: 1.1,
+                    contrast: 1.05,
+                    saturation: 0.9,
+                },
+                Op::Caption {
+                    top: Some("HELLO".into()),
+                    bottom: None,
+                },
+            ],
+            "rotate and caption a photo",
+        )
+        .unwrap();
+    assert_eq!(edited.kind, MediaKind::Image);
+    assert!(
+        path.to_string_lossy().ends_with(".png"),
+        "{}",
+        path.display()
+    );
+    let bytes = std::fs::read(&path).unwrap();
+    assert!(bytes.starts_with(&[0x89, b'P', b'N', b'G']));
+    let img = image::open(&path).unwrap();
+    assert_eq!((img.width(), img.height()), (12, 20));
+
+    let dirs = e.dirs.clone();
+    drop(e);
+    let reopened = Engine::open(dirs).unwrap();
+    assert_eq!(reopened.resolve(&edited.id).unwrap().kind, MediaKind::Image);
+    // Edited items count as made, so they appear in the personal library.
+    let lib = reopened.library(None).unwrap();
+    assert!(lib.iter().any(|x| x.gif.id == edited.id), "{lib:?}");
+}
+
+#[test]
+fn library_collections_exports_and_notices_persist() {
+    let (e, t, _m) = mock_engine();
+    let out = e.search("facepalm", &SearchOpts::default()).unwrap();
+    let cat = out.hits[0].gif.id.clone();
+    let dog = out.hits[1].gif.id.clone();
+    e.favorite(&cat, true, "kept the cat").unwrap();
+    let col = e
+        .create_collection("Reactions", "made a reactions collection")
+        .unwrap();
+    assert_eq!(col.name, "Reactions");
+    e.set_collection_item(&col.id, &dog, true, "filed the dog")
+        .unwrap();
+    let cols = e.collections().unwrap();
+    assert_eq!(cols.len(), 1);
+    assert_eq!(cols[0].count, 1);
+
+    let all = e.library(None).unwrap();
+    assert_eq!(all.len(), 2, "{all:?}");
+    assert!(all.iter().any(|x| x.gif.id == cat && x.favorite));
+    let by_col = e.library(Some("reactions")).unwrap();
+    assert_eq!(by_col.len(), 1);
+    assert_eq!(by_col[0].gif.id, dog);
+    assert_eq!(by_col[0].collections, vec![col.id.clone()]);
+    let by_tag = e.library(Some("facepalm")).unwrap();
+    assert_eq!(by_tag.len(), 1);
+    assert_eq!(by_tag[0].gif.id, cat);
+
+    let renamed = e.rename_collection(&col.id, "Mood", "renamed it").unwrap();
+    assert_eq!(renamed.name, "Mood");
+    assert_eq!(e.library(Some("mood")).unwrap()[0].gif.id, dog);
+
+    // Export lands a copy with a readable name and leaves the original alone.
+    let dest = t.path().join("exported-cat.gif");
+    let exported = e.export_item(&cat, &dest, "exported a copy").unwrap();
+    assert_eq!(exported.id, cat);
+    assert!(dest.is_file());
+    assert!(std::fs::metadata(&dest).unwrap().len() > 0);
+
+    e.set_collection_item(&col.id, &dog, false, "unfiled")
+        .unwrap();
+    assert_eq!(e.library(None).unwrap().len(), 1);
+    e.delete_collection(&col.id, "deleted it").unwrap();
+    assert!(e.collections().unwrap().is_empty());
+
+    let ignored = e.ignore_notice("setup", true, "dismissed forever").unwrap();
+    assert_eq!(ignored, vec!["setup"]);
+    let dirs = e.dirs.clone();
+    drop(e);
+    let reopened = Engine::open(dirs).unwrap();
+    assert_eq!(reopened.ignored_notices().unwrap(), vec!["setup"]);
+    assert!(reopened
+        .library(None)
+        .unwrap()
+        .iter()
+        .any(|x| x.gif.id == cat));
+    let restored = reopened
+        .ignore_notice("setup", false, "showed it again")
+        .unwrap();
+    assert!(restored.is_empty());
 }
 
 #[test]

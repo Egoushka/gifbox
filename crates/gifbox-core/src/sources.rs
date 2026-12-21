@@ -3,7 +3,7 @@
 use crate::defs::{Provider, ProviderKind, Search};
 use crate::env::Env;
 use crate::error::{msg, Result};
-use crate::store::Gif;
+use crate::store::{Gif, MediaKind};
 use crate::tmpl::{self, Mode, Vars};
 use crate::{http, id_of};
 use serde_json::Value;
@@ -46,12 +46,12 @@ pub fn run(
                 vars.insert("limit".into(), l.to_string());
             }
             let resp = http::call(&s.http, &vars, env)?;
-            map_results(&p.id, s, &resp.json()?)
+            map_results(&p.id, s, &resp.json()?, p.media)
         }
     }
 }
 
-pub fn map_results(source: &str, s: &Search, json: &Value) -> Result<Vec<Gif>> {
+pub fn map_results(source: &str, s: &Search, json: &Value, media: MediaKind) -> Result<Vec<Gif>> {
     let items = match tmpl::get(json, &s.results) {
         Some(Value::Array(a)) => a,
         Some(_) => {
@@ -101,6 +101,7 @@ pub fn map_results(source: &str, s: &Search, json: &Value) -> Result<Vec<Gif>> {
                 .unwrap_or_default(),
             path: None,
             parent: None,
+            kind: media,
         });
     }
     Ok(out)
@@ -125,11 +126,12 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
         let p = e.path();
         if p.is_dir() {
             walk(&p, out);
-        } else if p
-            .extension()
-            .and_then(|x| x.to_str())
-            .is_some_and(|x| matches!(x.to_lowercase().as_str(), "gif" | "png" | "jpg" | "jpeg"))
-        {
+        } else if p.extension().and_then(|x| x.to_str()).is_some_and(|x| {
+            matches!(
+                x.to_lowercase().as_str(),
+                "gif" | "png" | "jpg" | "jpeg" | "webp"
+            )
+        }) {
             out.push(p);
         }
     }
@@ -177,6 +179,15 @@ fn folder(p: &Provider, which: Which, query: &str, env: &Env) -> Result<Vec<Gif>
                 .file_stem()
                 .map(|s| s.to_string_lossy().replace(['-', '_'], " "))
                 .unwrap_or_default();
+            let kind = if f
+                .extension()
+                .and_then(|x| x.to_str())
+                .is_some_and(|x| x.eq_ignore_ascii_case("gif"))
+            {
+                MediaKind::Gif
+            } else {
+                MediaKind::Image
+            };
             Gif {
                 id: id_of(&[&p.id, &abs]),
                 source: p.id.clone(),
@@ -184,6 +195,7 @@ fn folder(p: &Provider, which: Which, query: &str, env: &Env) -> Result<Vec<Gif>
                 url: format!("file://{abs}"),
                 preview: format!("file://{abs}"),
                 path: Some(abs),
+                kind,
                 ..Default::default()
             }
         })

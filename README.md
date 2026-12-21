@@ -1,33 +1,40 @@
 # gifbox
 
-Type what you mean, get the GIF on your clipboard. gifbox searches every source you configure, ranks results by what you
-picked before, rewrites your phrase when the first try misses, captions and edits the result, and generates an image
-when nothing fits. It keeps a history with a reason for every step, so you can search it, reuse it and see which
-phrasings worked.
+Type what you mean, get the GIF or picture on your clipboard. gifbox searches every source you configure, ranks results by
+what you picked before, rewrites your phrase when the first try misses, captions and edits the result, keeps a personal
+library and collections, and generates an image when nothing fits. It keeps a history with a reason for every step, so
+you can search it, reuse it and see which phrasings worked.
 
 It is a command line tool and a desktop app (hotkey, search box, grid) on one Rust engine. MIT licensed. No account, no
 telemetry, no hosted service.
 
 ## What you get
 
-- **One summon, one line, Enter.** The top hit is fetched and the GIF file itself (not a link) lands on the clipboard.
-  Digits pick the n-th result.
-- **Sources are files.** Giphy, Tenor and a folder on your disk ship as examples. A new source is a TOML file with a URL,
-  query parameters and the paths to the fields in the response. No code, no release.
+- **One summon, one line, Enter.** The top hit is fetched and the file itself (not a link) lands on the clipboard.
+  The window stays open so you can pick again; `Esc` hides it. Digits pick the n-th result.
+- **Sources are files.** Giphy, Tenor, Openverse pictures and a folder on your disk ship as examples. Openverse returns
+  still pictures without a key. A new source is a TOML file with a URL, query parameters and the paths to the fields in
+  the response. No code, no release.
 - **Taste from history.** Picks raise the words in a GIF's title and tags, skips lower them. Weights come from how rare
   each action is in your own history. Old events fade with a half-life of half your history's span. Nothing is hard-coded
   about you.
 - **Other ways to say it.** `gifbox ideas "facepalm"` returns variants. An AI helper writes them when you configure one;
   without it, they come from your taste and the words that co-occur in what you picked.
-- **A lab.** Each variant is an experiment with an id. Picking a GIF from a variant credits it, and `gifbox lab` shows
-  searched against picked per phrasing.
-- **Edits and memes.** Caption (outlined, auto-fit), speed, reverse, boomerang, resize on GIF, PNG and JPEG, keeping frame
-  delays. Six meme templates ship as files.
+- **Phrasing experiments.** Each variant is an experiment with an id. Picking a GIF from a variant credits it, and
+  `gifbox lab` shows searched against picked per phrasing. The desktop app puts those past phrasings in Remix.
+- **Edits and memes.** Caption (outlined, auto-fit), speed, reverse, boomerang, resize, rotate, flip, brightness,
+  contrast, saturation and trim on GIFs and still pictures. Still pictures save as PNG; GIFs keep frame delays. Six meme
+  templates ship as files.
+- **A library that is yours.** Favourites, things you made and collections live in one place. Search by title, tag or
+  collection, copy, edit or export a copy to Downloads.
+- **Remix from what you kept.** Pick a saved or made item, choose a twist such as a caption, mirror or colour pop, and
+  the result lands in your library.
 - **Generation.** A generator file describes one submit call, an optional poll and the result (URL, base64 or raw bytes).
   Pollinations (free) and the OpenAI image API ship as examples.
 - **Spend you can read.** Every paid call lands in a ledger with units and cost. A GIF is downloaded once; the cache is
   addressed by content hash.
-- **Never nags.** No notifications, streaks or badges. Taste, lab and spend are views you open.
+- **Never nags.** No notifications, streaks or badges. Setup and skipped-source notices can be hidden forever and
+  brought back from Settings. Taste, phrasing stats and spend are views you open.
 
 ## Start
 
@@ -59,17 +66,22 @@ Every push to `main` builds installers in GitHub Actions and updates the
 [latest release](https://github.com/Egoushka/gifbox/releases/latest) with a universal macOS disk image for Apple Silicon
 and Intel plus Windows `.exe` and `.msi` installers. `v*` tags publish a versioned release as well.
 
-Press `Cmd+Shift+G` on macOS or `Ctrl+Shift+G` on Windows (`GIFBOX_HOTKEY` changes it), type, press Enter: the GIF
-lands on the clipboard and the window hides. `Esc` hides it; the hotkey or the dock icon brings it back. `Cmd+K` or
-`Ctrl+K` opens a command palette for jumping to any screen or quick action. The top bar shows setup health; Settings
-manages keys in masked fields, clears stored keys, creates the local GIF folder, reloads the hotkey, and opens the
-definition folders. On macOS the red close button hides the window (`Cmd+Q` quits); on Windows it quits.
+Press `Cmd+Shift+G` on macOS or `Ctrl+Shift+G` on Windows (`GIFBOX_HOTKEY` changes it), type, press Enter: the GIF or
+picture lands on the clipboard and the window stays open so you can pick another. `Esc` hides it; the hotkey or the dock
+icon brings it back. `Cmd+K` or `Ctrl+K` opens a command palette for jumping to any screen or quick action. The top bar
+shows setup health; Settings manages keys in masked fields, clears stored keys, creates the local GIF folder, reloads
+the hotkey, and opens the definition folders. On macOS the red close button hides the window (`Cmd+Q` quits); on Windows
+it quits.
 
-Setup and management live inside the app. The top bar shows a setup-health pill, the landing screen offers recent searches
-and quick actions, and Settings has a readiness checklist plus grouped fields for GIF sources, the local GIF folder, AI
-helpers, image generation and the global hotkey. Keys stay masked and write-only, stored keys can be cleared, the local
-GIF folder can be created in one click, and hotkey changes apply as soon as they are saved. No config files need editing
-by hand.
+The desktop app calls itself Memebox. Search covers GIFs and still pictures, with filters for each type. Library keeps
+favourites, made items and collections, and can copy, edit or export a copy to Downloads. Remix turns kept items into new
+memes from library sources and past phrasing stats. Editor adds rotate, flip, brightness, contrast, saturation and trim
+alongside captions, speed, size and templates. Setup and management live inside the app: the top bar shows a
+setup-health pill, the landing screen offers recent searches and quick actions, and Settings has a readiness checklist
+plus grouped fields for GIF sources, the local GIF folder, AI helpers, image generation and the global hotkey. Keys stay
+masked and write-only, stored keys can be cleared, the local GIF folder can be created in one click, and hotkey changes
+apply as soon as they are saved. Setup and skipped-source notices hide forever and restore from Settings. No config
+files need editing by hand.
 
 Build from source on either system:
 

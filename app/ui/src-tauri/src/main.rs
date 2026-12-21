@@ -61,6 +61,51 @@ async fn favorites() -> R {
 }
 
 #[tauri::command]
+async fn library(find: Option<String>) -> R {
+    run(move |e| views::library(e, find)).await
+}
+
+#[tauri::command]
+async fn collections() -> R {
+    run(views::collections).await
+}
+
+#[tauri::command]
+async fn create_collection(name: String, reason: Option<String>) -> R {
+    run(move |e| views::create_collection(e, &name, reason)).await
+}
+
+#[tauri::command]
+async fn rename_collection(id: String, name: String, reason: Option<String>) -> R {
+    run(move |e| views::rename_collection(e, &id, &name, reason)).await
+}
+
+#[tauri::command]
+async fn delete_collection(id: String, reason: Option<String>) -> R {
+    run(move |e| views::delete_collection(e, &id, reason)).await
+}
+
+#[tauri::command]
+async fn set_collection_item(collection: String, gif: String, on: bool, reason: Option<String>) -> R {
+    run(move |e| views::set_collection_item(e, &collection, &gif, on, reason)).await
+}
+
+#[tauri::command]
+async fn export_item(id: String, reason: Option<String>) -> R {
+    run(move |e| views::export(e, &id, reason)).await
+}
+
+#[tauri::command]
+async fn ignored_notices() -> R {
+    run(views::ignored_notices).await
+}
+
+#[tauri::command]
+async fn ignore_notice(id: String, on: bool, reason: Option<String>) -> R {
+    run(move |e| views::ignore_notice(e, &id, on, reason)).await
+}
+
+#[tauri::command]
 async fn ideas(query: String, reason: Option<String>) -> R {
     run(move |e| views::ideas(e, &query, reason)).await
 }
@@ -242,9 +287,10 @@ fn main() {
             let _ = (window, event);
         })
         .invoke_handler(tauri::generate_handler![
-            search, fresh, surprise, pick, skip, favorite, favorites, ideas, edit, meme, templates, generate,
-            history, undo, gifs, taste, lab, spend, doctor, defs, save_env, clear_env, prepare_folder,
-            reload_hotkey, open_folder, hide_window
+            search, fresh, surprise, pick, skip, favorite, favorites, library, collections, create_collection,
+            rename_collection, delete_collection, set_collection_item, export_item, ignored_notices, ignore_notice,
+            ideas, edit, meme, templates, generate, history, undo, gifs, taste, lab, spend, doctor, defs, save_env,
+            clear_env, prepare_folder, reload_hotkey, open_folder, hide_window
         ]);
     // Tauri supplies the macOS Edit menu (copy, paste, select all), so text fields work there.
     builder

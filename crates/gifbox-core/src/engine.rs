@@ -5,7 +5,9 @@ use crate::edit::{self, Op};
 use crate::env::Env;
 use crate::error::{msg, Result};
 use crate::sources::{self, Which};
-use crate::store::{now_ms, Event, Gif, LabRow, LedgerRow, Store, Variant};
+use crate::store::{
+    now_ms, Collection, Event, Gif, LabRow, LedgerRow, LibraryItem, MediaKind, Store, Variant,
+};
 use crate::taste::{Profile, Taste};
 use crate::{clip, generate, http, id_of};
 use serde::{Deserialize, Serialize};
@@ -307,6 +309,16 @@ impl Engine {
         if p.is_file() {
             let abs = std::fs::canonicalize(p)?;
             let abs = abs.to_string_lossy().to_string();
+            let ext = p
+                .extension()
+                .and_then(|x| x.to_str())
+                .unwrap_or("")
+                .to_lowercase();
+            let kind = if ext == "gif" {
+                MediaKind::Gif
+            } else {
+                MediaKind::Image
+            };
             let g = Gif {
                 id: id_of(&["file", &abs]),
                 source: "file".into(),
@@ -317,6 +329,7 @@ impl Engine {
                 url: format!("file://{abs}"),
                 preview: format!("file://{abs}"),
                 path: Some(abs),
+                kind,
                 ..Default::default()
             };
             self.store.upsert_gif(&g)?;
@@ -551,6 +564,11 @@ impl Engine {
             tags: parent.tags.clone(),
             path: Some(path.to_string_lossy().to_string()),
             parent: Some(parent.id.clone()),
+            kind: if out.starts_with(b"GIF8") {
+                MediaKind::Gif
+            } else {
+                MediaKind::Image
+            },
         };
         self.store.upsert_gif(&g)?;
         self.store.record(
@@ -671,6 +689,11 @@ impl Engine {
             .ledger_add("generation", &gen.id, 1.0, gen.cost_per_call, &prompt)?;
         let path = self.save_bytes(&bytes)?;
         let sha = file_sha(&path);
+        let kind = if path.extension().and_then(|x| x.to_str()) == Some("gif") {
+            MediaKind::Gif
+        } else {
+            MediaKind::Image
+        };
         let g = Gif {
             id: id_of(&["gen", &gen.id, &sha]),
             source: format!("gen:{}", gen.id),
@@ -678,6 +701,7 @@ impl Engine {
             url: format!("gen://{sha}"),
             preview: format!("gen://{sha}"),
             path: Some(path.to_string_lossy().to_string()),
+            kind,
             ..Default::default()
         };
         self.store.upsert_gif(&g)?;
@@ -761,6 +785,173 @@ impl Engine {
     }
     pub fn favorites(&self) -> Result<Vec<Gif>> {
         self.store.favorites()
+    }
+
+    // ---- personal library, collections, notices ----------------------------------------------------------------
+
+    /// Everything kept: favorites, things made here, and anything sorted into a collection.
+    pub fn library(&self, find: Option<&str>) -> Result<Vec<LibraryItem>> {
+        self.store.library(find)
+    }
+
+    pub fn collections(&self) -> Result<Vec<Collection>> {
+        self.store.collections()
+    }
+
+    pub fn create_collection(&self, name: &str, reason: &str) -> Result<Collection> {
+        let c = self.store.create_collection(name)?;
+        self.store.record(
+            "collection-new",
+            None,
+            None,
+            None,
+            reason,
+            &json!({"collection": c.id, "name": c.name}),
+        )?;
+        Ok(c)
+    }
+
+    pub fn rename_collection(&self, id: &str, name: &str, reason: &str) -> Result<Collection> {
+        let c = self.store.rename_collection(id, name)?;
+        self.store.record(
+            "collection-rename",
+            None,
+            None,
+            None,
+            reason,
+            &json!({"collection": c.id, "name": c.name}),
+        )?;
+        Ok(c)
+    }
+
+    pub fn delete_collection(&self, id: &str, reason: &str) -> Result<()> {
+        self.store.delete_collection(id)?;
+        self.store.record(
+            "collection-delete",
+            None,
+            None,
+            None,
+            reason,
+            &json!({"collection": id}),
+        )?;
+        Ok(())
+    }
+
+    pub fn set_collection_item(
+        &self,
+        collection_id: &str,
+        gif_id: &str,
+        on: bool,
+        reason: &str,
+    ) -> Result<()> {
+        let g = self.resolve(gif_id)?;
+        self.store.set_collection_item(collection_id, &g.id, on)?;
+        self.store.record(
+            if on {
+                "collection-add"
+            } else {
+                "collection-remove"
+            },
+            Some(&g.id),
+            None,
+            None,
+            reason,
+            &json!({"collection": collection_id}),
+        )?;
+        Ok(())
+    }
+
+    /// Copy a kept file somewhere the person chooses (Downloads, a chat drop folder).
+    pub fn export_item(&self, id: &str, dest: &Path, reason: &str) -> Result<Gif> {
+        self.save_as(id, dest, reason)
+    }
+
+    /// Save a copy into Downloads with a readable name, adding a number if that name is taken.
+    pub fn export(&self, id: &str, reason: &str) -> Result<(Gif, PathBuf)> {
+        let (g, src) = self.pick(id, reason, None)?;
+        let ext = src
+            .extension()
+            .and_then(|x| x.to_str())
+            .unwrap_or("bin")
+            .to_lowercase();
+        let dir = dirs::download_dir()
+            .or_else(|| dirs::home_dir().map(|h| h.join("Downloads")))
+            .ok_or_else(|| msg("no Downloads folder found"))?;
+        std::fs::create_dir_all(&dir)?;
+        let raw = if g.title.trim().is_empty() {
+            "memebox".to_string()
+        } else {
+            g.title.trim().to_string()
+        };
+        let mut stem: String = raw
+            .chars()
+            .map(|c| {
+                if c.is_alphanumeric() || c == '-' || c == '_' {
+                    c
+                } else {
+                    '-'
+                }
+            })
+            .collect();
+        while stem.contains("--") {
+            stem = stem.replace("--", "-");
+        }
+        let stem = stem.trim_matches('-').to_lowercase();
+        let stem = if stem.is_empty() {
+            "memebox".to_string()
+        } else {
+            stem.chars().take(80).collect()
+        };
+        let mut dest = dir.join(format!("{stem}.{ext}"));
+        let mut n = 2;
+        while dest.exists() {
+            dest = dir.join(format!("{stem}-{n}.{ext}"));
+            n += 1;
+        }
+        std::fs::copy(&src, &dest)?;
+        self.store.record(
+            "export",
+            Some(&g.id),
+            None,
+            None,
+            reason,
+            &json!({"to": dest.to_string_lossy()}),
+        )?;
+        Ok((g, dest))
+    }
+
+    /// Notices the person told the app to stop showing, forever.
+    pub fn ignored_notices(&self) -> Result<Vec<String>> {
+        let Some(raw) = self.store.pref("ignored_notices")? else {
+            return Ok(Vec::new());
+        };
+        Ok(serde_json::from_str(&raw).unwrap_or_default())
+    }
+
+    pub fn ignore_notice(&self, id: &str, on: bool, reason: &str) -> Result<Vec<String>> {
+        let mut ids = self.ignored_notices()?;
+        if on {
+            if !ids.iter().any(|x| x == id) {
+                ids.push(id.to_string());
+            }
+        } else {
+            ids.retain(|x| x != id);
+        }
+        self.store
+            .set_pref("ignored_notices", &json!(ids).to_string())?;
+        self.store.record(
+            if on {
+                "notice-ignore"
+            } else {
+                "notice-restore"
+            },
+            None,
+            Some(id),
+            None,
+            reason,
+            &json!({"notice": id}),
+        )?;
+        Ok(ids)
     }
 
     // ---- doctor --------------------------------------------------------------------------------------------------

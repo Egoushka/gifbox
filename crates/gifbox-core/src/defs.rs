@@ -2,6 +2,7 @@
 
 use crate::env::Env;
 use crate::error::{Error, Result};
+use crate::store::MediaKind;
 use crate::tmpl;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -104,6 +105,9 @@ pub struct Provider {
     /// Results asked per call, the value of `{limit}`.
     #[serde(default)]
     pub page_size: Option<u32>,
+    /// What this source returns: animated GIFs by default, or still pictures.
+    #[serde(default)]
+    pub media: MediaKind,
     #[serde(default)]
     pub search: Option<Search>,
     #[serde(default)]
@@ -229,8 +233,13 @@ macro_rules! builtin {
     };
 }
 
-const BUILTIN_PROVIDERS: &[(&str, &str)] =
-    builtin!("providers.d", "giphy.toml", "tenor.toml", "local.toml");
+const BUILTIN_PROVIDERS: &[(&str, &str)] = builtin!(
+    "providers.d",
+    "giphy.toml",
+    "tenor.toml",
+    "openverse.toml",
+    "local.toml"
+);
 const BUILTIN_AI: &[(&str, &str)] = builtin!("ai.d", "openai-compatible.toml", "anthropic.toml");
 const BUILTIN_GENERATORS: &[(&str, &str)] =
     builtin!("generators.d", "pollinations.toml", "openai-images.toml");

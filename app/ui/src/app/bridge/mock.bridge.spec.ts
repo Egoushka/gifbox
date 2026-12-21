@@ -103,6 +103,35 @@ describe('MockBridge', () => {
     await b.clearEnv(['GIFBOX_HOTKEY']);
     expect(await b.reloadHotkey()).toBe('CommandOrControl+Shift+G');
   });
+
+  it('searches pictures, keeps picture edits as pictures, and saves library collections and exports', async () => {
+    const b = new MockBridge({ latency: 0 });
+    const pictures = await b.search('cat');
+    expect(pictures.hits.some((g) => g.kind === 'image')).toBe(true);
+    expect(pictures.hits.some((g) => (g.kind ?? 'gif') === 'gif')).toBe(true);
+    const p = pictures.hits.find((g) => g.kind === 'image')!;
+    const edited = await b.edit(p.id, [{ op: 'rotate', degrees: 90 }, { op: 'caption', top: 'HI' }], { copy: true });
+    expect(edited.gif.kind).toBe('image');
+    expect(edited.path).toMatch(/\.png$/);
+
+    await b.favorite(p.id, true, 'kept a picture');
+    const col = await b.createCollection('Reactions', 'made a collection');
+    await b.setCollectionItem(col.id, p.id, true, 'filed it');
+    expect((await b.library('reactions')).map((x) => x.id)).toContain(p.id);
+    const renamed = await b.renameCollection(col.id, 'Mood', 'renamed it');
+    expect(renamed.name).toBe('Mood');
+    expect((await b.library('mood')).map((x) => x.id)).toContain(p.id);
+
+    const exported = await b.exportItem(p.id, 'exported a picture');
+    expect(exported.path).toMatch(/\.png$/);
+    expect(b.exported.at(-1)?.id).toBe(p.id);
+    await b.deleteCollection(col.id, 'deleted it');
+    expect(await b.collections()).toEqual([]);
+
+    expect(await b.ignoreNotice('setup', true, 'dismissed forever')).toEqual(['setup']);
+    expect(await b.ignoredNotices()).toEqual(['setup']);
+    expect(await b.ignoreNotice('setup', false, 'showed it again')).toEqual([]);
+  });
 });
 
 describe('chooseBridge', () => {

@@ -179,4 +179,205 @@ describe('App', () => {
     expect(el.querySelector('[data-testid=setup-overview]')?.textContent).toContain('Alt+Space');
     expect(el.querySelector<HTMLInputElement>('[data-testid=env-GIFBOX_HOTKEY]')!.value).toBe('');
   });
+
+  it('keeps the window open after copying a result', async () => {
+    const { bridge, el, settle } = await mount();
+    const hide = vi.spyOn(bridge, 'hide');
+    const input = el.querySelector<HTMLInputElement>('[data-testid=query]')!;
+    input.value = 'happy dance';
+    input.dispatchEvent(new Event('input'));
+    await settle();
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle();
+    expect(el.querySelector('[data-testid=copied]')?.textContent).toContain('Copied');
+    expect(hide).not.toHaveBeenCalled();
+  });
+
+  it('dismisses setup and skipped notices forever, and restores them from Settings', async () => {
+    const { bridge, el, settle } = await mount();
+    expect(el.querySelector('[data-testid=setup-banner]')).not.toBeNull();
+    expect(el.querySelector('[data-testid=setup-pill]')).not.toBeNull();
+
+    el.querySelector<HTMLButtonElement>('[data-testid=dismiss-setup-pill]')!.click();
+    await settle();
+    expect(el.querySelector('[data-testid=setup-pill]')).toBeNull();
+    expect(el.querySelector('[data-testid=setup-banner]')).toBeNull();
+    expect(await bridge.ignoredNotices()).toContain('setup');
+
+    el.querySelector<HTMLButtonElement>('[data-testid=nav-settings]')!.click();
+    await settle();
+    expect(el.querySelector('[data-testid=toggle-setup-notice]')?.textContent).toContain('Show setup reminder');
+    el.querySelector<HTMLButtonElement>('[data-testid=toggle-setup-notice]')!.click();
+    await settle();
+    expect(await bridge.ignoredNotices()).not.toContain('setup');
+    el.querySelector<HTMLButtonElement>('[data-testid=nav-search]')!.click();
+    await settle();
+    expect(el.querySelector('[data-testid=setup-banner]')).not.toBeNull();
+
+    const input = el.querySelector<HTMLInputElement>('[data-testid=query]')!;
+    input.value = 'happy dance';
+    input.dispatchEvent(new Event('input'));
+    await settle();
+    expect(el.querySelector('[data-testid=skipped]')).not.toBeNull();
+    el.querySelector<HTMLButtonElement>('[data-testid=dismiss-skipped]')!.click();
+    await settle();
+    expect(el.querySelector('[data-testid=skipped]')).toBeNull();
+    expect(await bridge.ignoredNotices()).toContain('skipped');
+
+    el.querySelector<HTMLButtonElement>('[data-testid=nav-settings]')!.click();
+    await settle();
+    el.querySelector<HTMLButtonElement>('[data-testid=toggle-skipped-notice]')!.click();
+    await settle();
+    el.querySelector<HTMLButtonElement>('[data-testid=nav-search]')!.click();
+    await settle();
+    expect(el.querySelector('[data-testid=skipped]')).not.toBeNull();
+  });
+
+  it('searches still pictures alongside GIFs and filters them', async () => {
+    const { el, settle } = await mount();
+    const input = el.querySelector<HTMLInputElement>('[data-testid=query]')!;
+    input.value = 'cat';
+    input.dispatchEvent(new Event('input'));
+    await settle();
+    expect(el.querySelectorAll('[data-testid=card]').length).toBeGreaterThan(1);
+    expect(el.querySelector('[data-testid=kind-badge]')?.textContent).toContain('Picture');
+    el.querySelector<HTMLButtonElement>('[data-testid=filter-image]')!.click();
+    await settle();
+    const pictures = el.querySelectorAll('[data-testid=card]');
+    expect(pictures.length).toBeGreaterThan(0);
+    expect([...pictures].every((c) => c.querySelector('[data-testid=kind-badge]'))).toBe(true);
+    el.querySelector<HTMLButtonElement>('[data-testid=filter-gif]')!.click();
+    await settle();
+    const gifs = el.querySelectorAll('[data-testid=card]');
+    expect(gifs.length).toBeGreaterThan(0);
+    expect([...gifs].every((c) => !c.querySelector('[data-testid=kind-badge]'))).toBe(true);
+  });
+
+  it('creates, renames, files into and deletes a library collection, and exports an item', async () => {
+    const { bridge, el, settle } = await mount();
+    el.querySelector<HTMLButtonElement>('[data-testid=nav-library]')!.click();
+    await settle();
+    expect(el.querySelectorAll('[data-testid=library-card]').length).toBe(1);
+
+    const name = el.querySelector<HTMLInputElement>('[data-testid=collection-name]')!;
+    name.value = 'Reactions';
+    name.dispatchEvent(new Event('input'));
+    await settle();
+    el.querySelector<HTMLButtonElement>('[data-testid=collection-create]')!.click();
+    await settle();
+    expect(el.querySelector('[data-testid=collections]')?.textContent).toContain('Reactions');
+    expect(el.querySelector('[data-testid=collection-manage]')).toBeNull();
+
+    const box = el.querySelector<HTMLInputElement>('[data-testid=item-collection-a3-col-1]')!;
+    expect(box).not.toBeNull();
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    await settle();
+    expect((await bridge.collections())[0].count).toBe(1);
+
+    el.querySelector<HTMLButtonElement>('[data-testid=collection-chip-col-1]')!.click();
+    await settle();
+    expect(el.querySelector('[data-testid=collection-manage]')).not.toBeNull();
+    expect(el.querySelectorAll('[data-testid=library-card]').length).toBe(1);
+
+    const rename = el.querySelector<HTMLInputElement>('[data-testid=collection-rename-input]')!;
+    rename.value = 'Mood';
+    rename.dispatchEvent(new Event('input'));
+    await settle();
+    el.querySelector<HTMLButtonElement>('[data-testid=collection-rename]')!.click();
+    await settle();
+    expect(el.querySelector('[data-testid=collections]')?.textContent).toContain('Mood');
+
+    el.querySelector<HTMLButtonElement>('[data-testid=library-card] button[aria-label=Export]')!.click();
+    await settle();
+    expect(bridge.exported.map((x) => x.id)).toContain('a3');
+    expect(el.querySelector('[data-testid=copied]')?.textContent).toContain('Exported');
+
+    el.querySelector<HTMLButtonElement>('[data-testid=library-card] button[aria-label=Copy]')!.click();
+    await settle();
+    expect(bridge.clipboard).toBe('a3');
+    expect(el.querySelector('[data-testid=copied]')?.textContent).toContain('Copied');
+
+    const del = el.querySelector<HTMLButtonElement>('[data-testid=collection-delete]')!;
+    del.click();
+    await settle();
+    expect(del.textContent).toContain('Confirm delete');
+    expect(await bridge.collections()).toHaveLength(1);
+    del.click();
+    await settle();
+    expect(await bridge.collections()).toHaveLength(0);
+    expect(el.querySelector('[data-testid=collection-manage]')).toBeNull();
+  });
+
+  it('edits still pictures with rotate, flip, colour and captions, keeping them pictures', async () => {
+    const { bridge, el, settle } = await mount();
+    const input = el.querySelector<HTMLInputElement>('[data-testid=query]')!;
+    input.value = 'cat';
+    input.dispatchEvent(new Event('input'));
+    await settle();
+    const pictureCard = [...el.querySelectorAll('[data-testid=card]')].find((c) => c.querySelector('[data-testid=kind-badge]'))!;
+    expect(pictureCard).toBeDefined();
+    pictureCard.querySelector<HTMLButtonElement>('button[aria-label=Edit]')!.click();
+    await settle();
+    expect(el.querySelector('[data-testid=preview]')?.textContent).toContain('picture');
+    expect(el.querySelector('[data-testid=speed]')).toBeNull();
+
+    el.querySelector<HTMLButtonElement>('[data-testid=rotate]')!.click();
+    const flip = el.querySelector<HTMLInputElement>('[data-testid=flip-h]')!;
+    flip.checked = true;
+    flip.dispatchEvent(new Event('change'));
+    const bright = el.querySelector<HTMLInputElement>('[data-testid=brightness]')!;
+    bright.value = '1.2';
+    bright.dispatchEvent(new Event('input'));
+    const top = el.querySelector<HTMLInputElement>('[data-testid=top]')!;
+    top.value = 'JUDGING YOU';
+    top.dispatchEvent(new Event('input'));
+    await settle();
+    el.querySelector<HTMLButtonElement>('[data-testid=make]')!.click();
+    await settle();
+    expect(el.querySelector('[data-testid=copied]')?.textContent).toContain('Copied');
+    const editEvent = (await bridge.history('edit'))[0];
+    expect(editEvent.kind).toBe('edit');
+    expect(bridge.clipboard).not.toBeNull();
+    const edited = (await bridge.gifs([bridge.clipboard!]))[0];
+    expect(edited.kind).toBe('image');
+    expect(edited.title).toContain('JUDGING YOU');
+
+    el.querySelector<HTMLButtonElement>('[data-testid=nav-library]')!.click();
+    await settle();
+    const made = [...el.querySelectorAll<HTMLElement>('[data-testid=library-card]')].find((c) => c.dataset['id'] === edited.id);
+    expect(made).toBeDefined();
+    expect(made!.dataset['kind']).toBe('image');
+  });
+
+  it('remixes a library item into a new meme and adds it to the library', async () => {
+    const { bridge, el, settle } = await mount();
+    await bridge.favorite('p1', true);
+    el.querySelector<HTMLButtonElement>('[data-testid=nav-remix]')!.click();
+    await settle();
+    const picture = el.querySelector<HTMLButtonElement>('[data-testid=remix-source][data-id=p1]')!;
+    expect(picture).not.toBeNull();
+    picture.click();
+    await settle();
+    expect(el.querySelector('[data-testid=remix-recipe-speed]')).toBeNull();
+    expect(el.querySelector('[data-testid=remix-recipe-reverse]')).toBeNull();
+    expect(el.querySelector('[data-testid=remix-recipe-caption]')).not.toBeNull();
+
+    el.querySelector<HTMLButtonElement>('[data-testid=remix-make]')!.click();
+    await settle();
+    expect(el.querySelector('[role=alert]')?.textContent).toContain('caption');
+
+    const top = el.querySelector<HTMLInputElement>('[data-testid=remix-top]')!;
+    top.value = 'MEOW';
+    top.dispatchEvent(new Event('input'));
+    await settle();
+    el.querySelector<HTMLButtonElement>('[data-testid=remix-make]')!.click();
+    await settle();
+    expect(el.querySelector('[data-testid=remix-result]')).not.toBeNull();
+    expect(el.querySelector('[data-testid=copied]')?.textContent).toContain('Copied');
+    const edited = (await bridge.gifs([bridge.clipboard!]))[0];
+    expect(edited.source).toBe('edit');
+    expect(edited.kind).toBe('image');
+    expect((await bridge.library()).some((x) => x.id === edited.id)).toBe(true);
+  });
 });
