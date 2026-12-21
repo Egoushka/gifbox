@@ -91,63 +91,67 @@ type KindFilter = 'all' | 'gif' | 'image';
         </div>
       }
     } @else {
-      <div class="hello" data-testid="hello">
-        <p class="eyebrow">Your personal meme box</p>
-        <h1>What should it say?</h1>
-        <p>Search GIFs and pictures, press <kbd>Enter</kbd> and the best match is on your clipboard. <kbd>Alt</kbd>+<kbd>1</kbd> to <kbd>9</kbd> picks another; <kbd>Esc</kbd> hides this window. Press <kbd>⌘K</kbd> to jump anywhere.</p>
-        @if (recent().length) {
-          <div class="recent" data-testid="recent">
-            <span class="muted">Recent</span>
-            @for (q of recent(); track q) {
-              <button type="button" class="chip" (click)="pickRecent(q)">{{ q }}</button>
-            }
-          </div>
-        }
-      </div>
-
-      @if (hub.pendingChecks().length && !hub.isIgnored('setup')) {
-        <section class="setup-banner" data-testid="setup-banner">
-          <span class="banner-icon"><gb-icon name="alert" /></span>
-          <div>
-            <b>{{ hub.pendingChecks().length }} things to finish setup</b>
-            <p>Add keys for sources and AI, choose your local GIF folder, or check what is installed. No config files needed. Pictures from Openverse work right away.</p>
-          </div>
-          <div class="banner-actions">
-            <button type="button" class="btn primary" (click)="hub.go('settings')">Open setup</button>
-            <button type="button" class="btn subtle" (click)="hub.dismissNotice('setup')" data-testid="dismiss-setup">
-              Hide forever
-            </button>
-          </div>
+      <div class="landing" data-testid="hello">
+        <section class="hero">
+          <p class="kicker">Personal meme desk</p>
+          <h1>What should it <em>say?</em></h1>
+          <p class="hero-copy">Search GIFs and pictures, press <kbd>Enter</kbd> and the best match is on your clipboard. <kbd>Alt</kbd>+<kbd>1</kbd> to <kbd>9</kbd> picks another; <kbd>Esc</kbd> hides this window. Press <kbd>⌘K</kbd> to jump anywhere.</p>
+          @if (recent().length) {
+            <div class="recent" data-testid="recent">
+              <span class="muted">Recent</span>
+              @for (q of recent(); track q) {
+                <button type="button" class="chip" (click)="pickRecent(q)">{{ q }}</button>
+              }
+            </div>
+          }
         </section>
-      }
 
-      <section class="launchpad" aria-label="Things to do next">
-        <button type="button" class="launch" data-testid="launch-library" (click)="hub.go('library')">
-          <span class="launch-icon"><gb-icon name="library" /></span>
-          <b>Your library</b>
-          <small>Saved favourites, things you made, collections and export.</small>
-        </button>
-        <button type="button" class="launch" data-testid="launch-remix" (click)="hub.go('remix')">
-          <span class="launch-icon"><gb-icon name="remix" /></span>
-          <b>Remix from your stuff</b>
-          <small>Pick something saved, add a twist and make a new meme.</small>
-        </button>
-        <button type="button" class="launch" data-testid="launch-editor" (click)="hub.go('editor')">
-          <span class="launch-icon"><gb-icon name="editor" /></span>
-          <b>Edit or meme</b>
-          <small>Captions, rotate, flip, colour, trim, speed or a ready template.</small>
-        </button>
-        <button type="button" class="launch" data-testid="launch-generate" (click)="hub.go('generate')">
-          <span class="launch-icon"><gb-icon name="generate" /></span>
-          <b>Generate a new one</b>
-          <small>Describe something that does not exist yet and make it.</small>
-        </button>
-        <button type="button" class="launch" data-testid="launch-settings" (click)="hub.go('settings')">
-          <span class="launch-icon"><gb-icon name="settings" /></span>
-          <b>Set up memebox</b>
-          <small>{{ hub.pendingChecks().length ? hub.pendingChecks().length + ' checks need attention.' : 'Everything is ready. Review keys and sources.' }}</small>
-        </button>
-      </section>
+        <aside class="landing-side">
+          @if (hub.pendingChecks().length && !hub.isIgnored('setup')) {
+            <section class="setup-banner" data-testid="setup-banner">
+              <span class="banner-icon"><gb-icon name="alert" /></span>
+              <div>
+                <b>{{ hub.pendingChecks().length }} things to finish setup</b>
+                <p>Add keys for sources and AI, choose your local GIF folder, or check what is installed. No config files needed. Pictures from Openverse work right away.</p>
+              </div>
+              <div class="banner-actions">
+                <button type="button" class="btn primary" (click)="hub.go('settings')">Open setup</button>
+                <button type="button" class="btn subtle" (click)="hub.dismissNotice('setup')" data-testid="dismiss-setup">
+                  Hide forever
+                </button>
+              </div>
+            </section>
+          }
+
+          <section class="launchpad" aria-label="Things to do next">
+            <button type="button" class="launch" data-testid="launch-library" (click)="hub.go('library')">
+              <span class="launch-icon"><gb-icon name="library" /></span>
+              <b>Your library</b>
+              <small>Saved favourites, things you made, collections and export.</small>
+            </button>
+            <button type="button" class="launch" data-testid="launch-remix" (click)="hub.go('remix')">
+              <span class="launch-icon"><gb-icon name="remix" /></span>
+              <b>Remix from your stuff</b>
+              <small>Pick something saved, add a twist and make a new meme.</small>
+            </button>
+            <button type="button" class="launch" data-testid="launch-editor" (click)="hub.go('editor')">
+              <span class="launch-icon"><gb-icon name="editor" /></span>
+              <b>Edit or meme</b>
+              <small>Captions, rotate, flip, colour, trim, speed or a ready template.</small>
+            </button>
+            <button type="button" class="launch" data-testid="launch-generate" (click)="hub.go('generate')">
+              <span class="launch-icon"><gb-icon name="generate" /></span>
+              <b>Generate a new one</b>
+              <small>Describe something that does not exist yet and make it.</small>
+            </button>
+            <button type="button" class="launch" data-testid="launch-settings" (click)="hub.go('settings')">
+              <span class="launch-icon"><gb-icon name="settings" /></span>
+              <b>Set up memebox</b>
+              <small>{{ hub.pendingChecks().length ? hub.pendingChecks().length + ' checks need attention.' : 'Everything is ready. Review keys and sources.' }}</small>
+            </button>
+          </section>
+        </aside>
+      </div>
     }
   `,
 })
