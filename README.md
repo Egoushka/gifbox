@@ -49,9 +49,9 @@ Windows, `wl-copy` or `xclip` on Linux; without one, `pick` still prints the cac
 
 ## Desktop app
 
-Tagged releases (`v*`) publish installers from GitHub Actions: a universal macOS disk image for Apple Silicon and
-Intel, and Windows `.exe` and `.msi` installers. Download the latest from
-<https://github.com/Egoushka/gifbox/releases>.
+Every push to `main` builds installers in GitHub Actions and updates the
+[latest release](https://github.com/Egoushka/gifbox/releases/latest) with a universal macOS disk image for Apple Silicon
+and Intel plus Windows `.exe` and `.msi` installers. `v*` tags publish a versioned release as well.
 
 Press `Cmd+Shift+G` on macOS or `Ctrl+Shift+G` on Windows (`GIFBOX_HOTKEY` changes it), type, press Enter: the GIF
 lands on the clipboard and the window hides. `Esc` hides it; the hotkey or the dock icon brings it back. The red close

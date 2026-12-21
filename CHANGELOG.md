@@ -7,4 +7,4 @@
 - CLI: `search`, `fresh`, `surprise`, `pick`, `skip`, `fav`, `ideas`, `edit`, `meme`, `gen`, `history` (with `--find`),
   `undo`, `taste`, `lab`, `spend`, `doctor`, `providers`, `templates`.
 - Desktop app: Tauri 2 shell with an Angular UI; history can be searched, reused and undone. macOS hides on close and
-  reopens from the dock; tagged releases publish universal macOS and Windows installers.
+  reopens from the dock; every push to `main` publishes universal macOS and Windows installers to a rolling release.
