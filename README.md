@@ -47,6 +47,28 @@ skipped, and `doctor` prints the variable's name, never its value.
 Video results convert to GIF when `ffmpeg` is on your PATH. The clipboard uses `osascript` on macOS, PowerShell on
 Windows, `wl-copy` or `xclip` on Linux; without one, `pick` still prints the cached file's path.
 
+## Desktop app
+
+Tagged releases (`v*`) publish installers from GitHub Actions: a universal macOS disk image for Apple Silicon and
+Intel, and Windows `.exe` and `.msi` installers. Download the latest from
+<https://github.com/Egoushka/gifbox/releases>.
+
+Press `Cmd+Shift+G` on macOS or `Ctrl+Shift+G` on Windows (`GIFBOX_HOTKEY` changes it), type, press Enter: the GIF
+lands on the clipboard and the window hides. `Esc` hides it; the hotkey or the dock icon brings it back. The red close
+button hides the window on macOS (`Cmd+Q` quits); on Windows it quits.
+
+Build from source on either system:
+
+```sh
+cd app/ui
+npm ci
+npm run tauri build
+```
+
+Installers land under `app/ui/src-tauri/target/release/bundle` (`dmg` on macOS, `nsis` and `msi` on Windows). Builds
+are unsigned unless Apple signing secrets are set in the repository. On first launch allow the app in System Settings >
+Privacy & Security > Open Anyway on macOS, or More info > Run anyway on the Windows SmartScreen prompt.
+
 ## Add a source
 
 Drop a file in `providers.d/` inside your config directory (`~/.config/gifbox` on Linux, `~/Library/Application
@@ -109,7 +131,7 @@ cargo test      # engine tests run against a local mock server; no network, no k
 cargo clippy --all-targets
 ```
 
-The spec in `docs/specs/` lists the acceptance checks (A1 to A12) and which test covers each. See
+The spec in `docs/specs/` lists the acceptance checks (A1 to A13) and which test covers each. See
 [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
 ## Licence

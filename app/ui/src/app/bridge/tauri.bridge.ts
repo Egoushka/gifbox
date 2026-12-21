@@ -6,7 +6,7 @@ import {
   Template, Variant,
 } from './types';
 
-/** Talks to the Rust commands in app/src-tauri. Argument names are camelCase, as Tauri expects. */
+/** Talks to the Rust commands in app/ui/src-tauri. Argument names are camelCase, as Tauri expects. */
 export class TauriBridge implements Bridge {
   readonly kind = 'tauri' as const;
 

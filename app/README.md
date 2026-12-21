@@ -1,8 +1,14 @@
 # gifbox app
 
-A desktop window over the same engine the `gifbox` CLI uses: a Tauri 2 shell (`src-tauri/`) around an Angular UI (`ui/`).
+A desktop window over the same engine the `gifbox` CLI uses: a Tauri 2 shell (`ui/src-tauri/`) around an Angular UI (`ui/`).
 Press the global hotkey (default `Ctrl/Cmd+Shift+G`, change it with `GIFBOX_HOTKEY`), type, press Enter: the best match is on
-your clipboard and the window hides. `Alt+1` to `Alt+9` picks another hit, `Esc` hides the window.
+your clipboard and the window hides. `Alt+1` to `Alt+9` picks another hit, `Esc` hides the window. On macOS the red close
+button hides the window and the dock icon brings it back; on Windows the close button quits.
+
+Windows installers (`.exe`, `.msi`) and a universal macOS disk image (Apple Silicon and Intel) are built on `v*` tags by
+`.github/workflows/release.yml` and attached to a draft GitHub release. Apple signing and notarization run when these
+repository secrets are set: `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`,
+`APPLE_PASSWORD`, `APPLE_TEAM_ID`.
 
 ## Try the UI in a browser
 
@@ -25,9 +31,12 @@ https://v2.tauri.app/start/prerequisites/). Run the Tauri CLI from `app/ui`, whi
 ```sh
 cd app/ui
 npm ci
-npm run tauri build    # installers under ../src-tauri/target/release/bundle
+npm run tauri build    # installers under src-tauri/target/release/bundle
 npm run tauri dev      # window with live reload
 ```
+
+On macOS add `-- --target universal-apple-darwin --bundles app,dmg` with both Rust Darwin targets installed for a
+universal disk image; on Windows the default build makes the NSIS `.exe` and WiX `.msi` installers.
 
 `src-tauri` is outside the cargo workspace, so `cargo test` at the repo root does not need webkit. Its engine calls live in
 `src-tauri/src/views.rs` (no Tauri types, tested on their own); `main.rs` is the thin Tauri layer.
