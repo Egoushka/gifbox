@@ -19,10 +19,10 @@ import { Icon } from './icon';
         <span class="s">{{ gif().source }} · {{ gif().kind === 'image' ? 'picture' : 'GIF' }}</span>
       </div>
       <div class="acts">
-        <button type="button" class="ico" [class.on]="fav()" (click)="favourite.emit()" title="Save to library" aria-label="Favourite"><gb-icon name="star" /></button>
-        <button type="button" class="ico" (click)="edit.emit()" title="Edit this item" aria-label="Edit"><gb-icon name="editor" /></button>
+        <button type="button" class="act" [class.on]="fav()" (click)="favourite.emit()" aria-label="Favourite"><gb-icon name="star" /><span>{{ fav() ? 'Saved' : 'Save' }}</span></button>
+        <button type="button" class="act" (click)="edit.emit()" aria-label="Edit"><gb-icon name="editor" /><span>Edit</span></button>
         @if (skippable()) {
-          <button type="button" class="ico" (click)="skip.emit()" title="Not what I meant" aria-label="Not what I meant"><gb-icon name="skip" /></button>
+          <button type="button" class="act" (click)="skip.emit()" aria-label="Not what I meant"><gb-icon name="skip" /><span>Hide</span></button>
         }
       </div>
     </article>

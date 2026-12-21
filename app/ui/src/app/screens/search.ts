@@ -18,11 +18,11 @@ type KindFilter = 'all' | 'gif' | 'image';
           [value]="hub.query()" (input)="hub.typed(box.value)" (keydown)="inputKeys($event)" />
         @if (hub.busy()) { <span class="spin" aria-label="Searching"></span> }
       </div>
-      <div class="row">
-        <button type="button" class="btn" (click)="hub.surprise()"><gb-icon name="shuffle" /> Surprise me</button>
-        <button type="button" class="btn" (click)="hub.fresh()"><gb-icon name="bolt" /> Fresh</button>
-        <button type="button" class="btn" (click)="hub.go('library')"><gb-icon name="library" /> Library</button>
-        <button type="button" class="btn" [disabled]="!hub.shown()" (click)="hub.loadIdeas()"><gb-icon name="bulb" /> Other ideas</button>
+      <div class="quick">
+        <button type="button" class="quick-btn" (click)="hub.surprise()"><gb-icon name="shuffle" /> Surprise me</button>
+        <button type="button" class="quick-btn" (click)="hub.fresh()"><gb-icon name="bolt" /> Fresh</button>
+        <button type="button" class="quick-btn" (click)="hub.go('library')"><gb-icon name="library" /> Library</button>
+        <button type="button" class="quick-btn" [disabled]="!hub.shown()" (click)="hub.loadIdeas()"><gb-icon name="bulb" /> Other ideas</button>
       </div>
     </header>
 
@@ -67,9 +67,14 @@ type KindFilter = 'all' | 'gif' | 'image';
               Pictures {{ imageCount() }}
             </button>
           </div>
-          <span class="muted result-count">{{ filtered().length }} shown</span>
+          <div class="result-end">
+            <span class="muted result-count">{{ filtered().length }} shown</span>
+            <button type="button" class="btn primary small" data-testid="copy-selected" [disabled]="!filtered().length" (click)="copySelected()">
+              <gb-icon name="copy" /> Copy selected
+            </button>
+          </div>
         </div>
-        <section class="grid" data-testid="results">
+        <section class="grid" [class.sparse]="filtered().length <= 3" data-testid="results">
           @for (row of filtered(); track row.h.id) {
             <gb-card [gif]="row.h" [index]="row.i" [selected]="row.i === hub.sel()" [fav]="hub.favs().has(row.h.id)"
               (use)="hub.copy(row.h, row.i)" (favourite)="hub.toggleFav(row.h)" (edit)="hub.edit(row.h)" (skip)="hub.skip(row.h)" />
@@ -194,6 +199,16 @@ export class Search {
   protected pickRecent(q: string) {
     this.hub.query.set(q);
     void this.hub.search(q);
+  }
+
+  private readonly copyTarget = computed(() => {
+    const rows = this.filtered();
+    return rows.find((row) => row.i === this.hub.sel()) ?? rows[0];
+  });
+
+  protected copySelected() {
+    const row = this.copyTarget();
+    if (row) void this.hub.copy(row.h, row.i);
   }
 
   private pickAt(i: number) {

@@ -48,13 +48,13 @@ function esc(s: string): string {
 function mouth(m: Mouth): string {
   switch (m) {
     case 'o':
-      return '<ellipse cx="160" cy="148" rx="11" ry="14" fill="#2a1233"/>';
+      return '<ellipse cx="160" cy="148" rx="11" ry="14" fill="#1e1a17"/>';
     case 'flat':
-      return '<rect x="144" y="146" width="32" height="6" rx="3" fill="#2a1233"/>';
+      return '<rect x="144" y="146" width="32" height="6" rx="3" fill="#1e1a17"/>';
     case 'grin':
-      return '<path d="M134 136 Q160 172 186 136 Z" fill="#2a1233"/><path d="M142 138 Q160 150 178 138 Z" fill="#fff"/>';
+      return '<path d="M134 136 Q160 172 186 136 Z" fill="#1e1a17"/><path d="M142 138 Q160 150 178 138 Z" fill="#fff"/>';
     default:
-      return '<path d="M138 140 Q160 162 182 140" stroke="#2a1233" stroke-width="6" fill="none" stroke-linecap="round"/>';
+      return '<path d="M138 140 Q160 162 182 140" stroke="#1e1a17" stroke-width="6" fill="none" stroke-linecap="round"/>';
   }
 }
 
@@ -73,16 +73,16 @@ export function svgSource(a: Art, r: Render): string {
   const bubbles = [40, 110, 220, 280]
     .map(
       (x, i) =>
-        `<circle cx="${x}" cy="${230 + i * 14}" r="${6 + i * 3}" fill="hsla(${a.hue + 40},90%,85%,.35)"${still ? '' : ` style="animation:drift ${(3 + i) / (r.speed ?? 1)}s linear infinite ${dir}"`}/>`,
+        `<circle cx="${x}" cy="${230 + i * 14}" r="${6 + i * 3}" fill="hsla(${a.hue + 40},45%,82%,.28)"${still ? '' : ` style="animation:drift ${(3 + i) / (r.speed ?? 1)}s linear infinite ${dir}"`}/>`,
     )
     .join('');
   const motion = still ? '' : `animation:${a.move} ${dur}s ${timing} infinite ${dir}`;
   const body = `
 <g style="transform-origin:160px 120px;${motion}">
-  <circle cx="160" cy="120" r="66" fill="hsl(${(a.hue + 150) % 360},90%,68%)"/>
-  <circle cx="160" cy="120" r="66" fill="none" stroke="hsla(${a.hue},60%,20%,.35)" stroke-width="4"/>
+  <circle cx="160" cy="120" r="66" fill="hsl(${(a.hue + 150) % 360},52%,64%)"/>
+  <circle cx="160" cy="120" r="66" fill="none" stroke="hsla(${a.hue},30%,14%,.45)" stroke-width="4"/>
   <circle cx="136" cy="104" r="9" fill="#fff"/><circle cx="184" cy="104" r="9" fill="#fff"/>
-  <circle cx="138" cy="106" r="4.5" fill="#2a1233"/><circle cx="186" cy="106" r="4.5" fill="#2a1233"/>
+  <circle cx="138" cy="106" r="4.5" fill="#1e1a17"/><circle cx="186" cy="106" r="4.5" fill="#1e1a17"/>
   ${mouth(a.mouth)}
 </g>`;
   const sx = r.flipH ? -1 : 1;
@@ -90,7 +90,7 @@ export function svgSource(a: Art, r: Render): string {
   const look = `transform-origin:160px 120px;transform:rotate(${r.rotate ?? 0}deg) scale(${sx},${sy});filter:brightness(${r.brightness ?? 1}) contrast(${r.contrast ?? 1}) saturate(${r.saturation ?? 1})`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="${r.w}" height="${r.h}">
 ${still ? '' : `<style>${KEYFRAMES}</style>`}
-<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${a.hue},80%,52%)"/><stop offset="1" stop-color="hsl(${(a.hue + 60) % 360},75%,32%)"/></linearGradient></defs>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${a.hue},42%,34%)"/><stop offset="1" stop-color="hsl(${(a.hue + 60) % 360},38%,18%)"/></linearGradient></defs>
 <g style="${look}"><rect width="320" height="240" fill="url(#g)"/>${bubbles}${body}</g>
 ${caption(r.top, 38)}${caption(r.bottom, 224)}
 </svg>`;

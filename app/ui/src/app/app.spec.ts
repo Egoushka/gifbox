@@ -35,6 +35,20 @@ describe('App', () => {
     expect(bridge.clipboard).not.toBeNull();
   });
 
+  it('copies the selected result from the primary button', async () => {
+    const { bridge, el, settle } = await mount();
+    const input = el.querySelector<HTMLInputElement>('[data-testid=query]')!;
+    input.value = 'happy dance';
+    input.dispatchEvent(new Event('input'));
+    await settle();
+    const copy = el.querySelector<HTMLButtonElement>('[data-testid=copy-selected]')!;
+    expect(copy).not.toBeNull();
+    copy.click();
+    await settle();
+    expect(bridge.clipboard).not.toBeNull();
+    expect(el.querySelector('[data-testid=copied]')?.textContent).toContain('Copied');
+  });
+
   it('names the skipped source and its variable', async () => {
     const { el, settle } = await mount();
     const input = el.querySelector<HTMLInputElement>('[data-testid=query]')!;

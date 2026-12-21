@@ -94,10 +94,10 @@ function isMade(item: LibraryItem): boolean {
               }
             </div>
             <div class="acts">
-              <button type="button" class="ico" (click)="copy(item)" title="Copy file" aria-label="Copy"><gb-icon name="copy" /></button>
-              <button type="button" class="ico" [class.on]="item.favorite" (click)="toggleFav(item)" title="Favourite" aria-label="Favourite"><gb-icon name="star" /></button>
-              <button type="button" class="ico" (click)="edit(item)" title="Edit" aria-label="Edit"><gb-icon name="editor" /></button>
-              <button type="button" class="ico" (click)="export(item)" title="Export to Downloads" aria-label="Export"><gb-icon name="download" /></button>
+              <button type="button" class="act" (click)="copy(item)" aria-label="Copy"><gb-icon name="copy" /><span>Copy</span></button>
+              <button type="button" class="act" [class.on]="item.favorite" (click)="toggleFav(item)" aria-label="Favourite"><gb-icon name="star" /><span>{{ item.favorite ? 'Saved' : 'Save' }}</span></button>
+              <button type="button" class="act" (click)="edit(item)" aria-label="Edit"><gb-icon name="editor" /><span>Edit</span></button>
+              <button type="button" class="act" (click)="export(item)" aria-label="Export"><gb-icon name="download" /><span>Export</span></button>
             </div>
           </article>
         }

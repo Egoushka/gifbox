@@ -81,11 +81,11 @@ Sharp: 2 px radius on controls, images, panels and popovers. No pills, no 16 px 
 
 ## Components
 
-- Primary button: vermillion fill, ink text, 2 px hard offset, press moves 1 px and shrinks shadow.
+- Primary button: vermillion fill, ink text, 2 px hard offset, press moves 1 px and shrinks shadow. On results it copies the selected hit; one per region.
 - Secondary button: transparent with hairline border; hover raises border to bone.
-- Chips/filters: outlined tags; selected is bone fill with ink text (or an accent underline for tab filters).
-- Cards: borderless text blocks under a 1 px bordered image. No hover lift; hover brightens border.
-- Inputs: ink fill with hairline border; search field is an underlined serif line.
+- Chips/filters: quiet text tags with a hairline on hover; selected is bone fill with ink text, and tab filters use a bone underline.
+- Cards: borderless text blocks under a 1 px bordered image. No hover lift; hover brightens border. Sparse result sets show larger cards; actions are small labeled text buttons (Save, Edit, Hide), not glyph-only icons.
+- Inputs: ink fill with hairline border; search field is an underlined serif line whose rule turns bone on focus, with the vermillion caret as the only accent.
 - Status: dot + words in mono; banners are ruled notes, not rounded cards.
 
 ## Do's and Don'ts
