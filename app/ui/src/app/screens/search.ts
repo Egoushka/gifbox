@@ -38,22 +38,6 @@ type KindFilter = 'all' | 'gif' | 'image';
     @if (hub.error(); as e) { <p class="err" role="alert">{{ e }}</p> }
 
     @if (hub.out(); as out) {
-      @if (out.skipped.length && !hub.isIgnored('skipped')) {
-        <div class="skipped" data-testid="skipped">
-          <gb-icon name="alert" />
-          <span>
-            Not searched:
-            @for (s of out.skipped; track s.provider) {
-              <b>{{ s.provider }}</b> ({{ s.reason }})@if ($last) {.} @else {, }
-            }
-            Everything else was searched.
-          </span>
-          <button type="button" class="link" (click)="hub.go('settings')" data-testid="skipped-setup">Open Settings</button>
-          <button type="button" class="btn subtle small" (click)="hub.dismissNotice('skipped')" data-testid="dismiss-skipped">
-            Hide forever
-          </button>
-        </div>
-      }
       @if (out.hits.length) {
         <div class="result-bar">
           <div class="seg filter" role="tablist" aria-label="Result type">
@@ -74,7 +58,7 @@ type KindFilter = 'all' | 'gif' | 'image';
             </button>
           </div>
         </div>
-        <section class="grid" [class.sparse]="filtered().length <= 3" data-testid="results">
+        <section class="grid" [class.sparse]="filtered().length <= 3" [class.single]="filtered().length === 1" data-testid="results">
           @for (row of filtered(); track row.h.id) {
             <gb-card [gif]="row.h" [index]="row.i" [selected]="row.i === hub.sel()" [fav]="hub.favs().has(row.h.id)"
               (use)="hub.copy(row.h, row.i)" (favourite)="hub.toggleFav(row.h)" (edit)="hub.edit(row.h)" (skip)="hub.skip(row.h)" />
@@ -93,6 +77,20 @@ type KindFilter = 'all' | 'gif' | 'image';
             <button type="button" class="btn" (click)="hub.go('generate')"><gb-icon name="generate" /> Generate it instead</button>
             <button type="button" class="btn" (click)="hub.go('library')"><gb-icon name="library" /> Check your library</button>
           </div>
+        </div>
+      }
+      @if (out.skipped.length && !hub.isIgnored('skipped')) {
+        <div class="skipped" data-testid="skipped">
+          <gb-icon name="alert" />
+          <span>
+            @for (s of out.skipped; track s.provider) {
+              {{ s.provider }} results are off — add its key in Settings ({{ keyName(s.reason) }}).
+            }
+          </span>
+          <button type="button" class="link" (click)="hub.go('settings')" data-testid="skipped-setup">Settings</button>
+          <button type="button" class="btn subtle small" (click)="hub.dismissNotice('skipped')" data-testid="dismiss-skipped">
+            Hide forever
+          </button>
         </div>
       }
     } @else {
@@ -199,6 +197,10 @@ export class Search {
   protected pickRecent(q: string) {
     this.hub.query.set(q);
     void this.hub.search(q);
+  }
+
+  protected keyName(reason: string): string {
+    return reason.replace(/^needs\s+/i, '');
   }
 
   private readonly copyTarget = computed(() => {
