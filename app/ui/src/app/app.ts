@@ -3,19 +3,21 @@ import { Hub, View } from './hub';
 import { Editor } from './screens/editor';
 import { Generate } from './screens/generate';
 import { History } from './screens/history';
-import { Lab } from './screens/lab';
+import { Library } from './screens/library';
+import { Remix } from './screens/remix';
 import { Search } from './screens/search';
 import { Settings } from './screens/settings';
 import { Taste } from './screens/taste';
 import { Icon } from './ui/icon';
 
 const NAV: { id: View; label: string; hint: string; group: string }[] = [
-  { id: 'search', label: 'Search', hint: 'Find and copy a GIF', group: 'Find' },
-  { id: 'generate', label: 'Generate', hint: 'Make a GIF from a prompt', group: 'Create' },
-  { id: 'editor', label: 'Editor', hint: 'Captions, speed, memes', group: 'Create' },
-  { id: 'history', label: 'History', hint: 'What you searched, picked and skipped', group: 'Library' },
+  { id: 'search', label: 'Search', hint: 'Find GIFs and pictures', group: 'Find' },
+  { id: 'library', label: 'Library', hint: 'Saved, made and organized', group: 'Find' },
+  { id: 'remix', label: 'Remix', hint: 'Make a new meme from your library', group: 'Create' },
+  { id: 'editor', label: 'Editor', hint: 'Captions, rotate, flip, colour, trim', group: 'Create' },
+  { id: 'generate', label: 'Generate', hint: 'Make a new image from a prompt', group: 'Create' },
+  { id: 'history', label: 'History', hint: 'Everything searched, picked and skipped', group: 'Insights' },
   { id: 'taste', label: 'Taste', hint: 'What your choices say you like', group: 'Insights' },
-  { id: 'lab', label: 'Lab', hint: 'Which phrasings win', group: 'Insights' },
   { id: 'settings', label: 'Settings', hint: 'Keys, folder, sources and hotkey', group: 'Configure' },
 ];
 
@@ -29,12 +31,12 @@ interface Command {
 
 @Component({
   selector: 'app-root',
-  imports: [Icon, Search, Editor, Generate, History, Taste, Lab, Settings],
+  imports: [Icon, Search, Library, Remix, Editor, Generate, History, Taste, Settings],
   host: { '(document:keydown)': 'keys($event)' },
   template: `
     <header class="chrome">
-      <button type="button" class="brand" (click)="hub.go('search')" aria-label="gifbox home">
-        <span class="logo">gif</span>box
+      <button type="button" class="brand" (click)="hub.go('search')" aria-label="Memebox home">
+        <span class="logo">meme</span>box
       </button>
       <nav class="topnav" aria-label="Screens">
         @for (n of nav; track n.id) {
@@ -46,30 +48,41 @@ interface Command {
         }
       </nav>
       <div class="chrome-actions">
-        <button type="button" class="setup-pill" [class.ok]="!hub.pendingChecks().length"
-          [class.pending]="hub.pendingChecks().length > 0" (click)="hub.go('settings')"
-          data-testid="setup-pill" [title]="setupTitle()">
-          <gb-icon [name]="hub.pendingChecks().length ? 'alert' : 'check'" />
-          <span>{{ setupLabel() }}</span>
-        </button>
+        @if (showSetupPill()) {
+          <div class="setup-wrap">
+            <button type="button" class="setup-pill" [class.ok]="!hub.pendingChecks().length"
+              [class.pending]="hub.pendingChecks().length > 0" (click)="hub.go('settings')"
+              data-testid="setup-pill" [title]="setupTitle()">
+              <gb-icon [name]="hub.pendingChecks().length ? 'alert' : 'check'" />
+              <span>{{ setupLabel() }}</span>
+            </button>
+            @if (hub.pendingChecks().length) {
+              <button type="button" class="pill-dismiss" (click)="hub.dismissNotice('setup')"
+                data-testid="dismiss-setup-pill" title="Hide this reminder forever" aria-label="Hide setup reminder forever">
+                <gb-icon name="skip" />
+              </button>
+            }
+          </div>
+        }
         <button type="button" class="jump-btn" (click)="openPalette()" data-testid="palette-open" aria-label="Open command palette">
           <gb-icon name="search" /> <span>Jump to</span> <kbd>⌘K</kbd>
         </button>
       </div>
     </header>
-    <main class="main">
+    <main #main class="main">
       @switch (hub.view()) {
         @case ('search') { <gb-search /> }
+        @case ('library') { <gb-library /> }
+        @case ('remix') { <gb-remix /> }
         @case ('editor') { <gb-editor /> }
         @case ('generate') { <gb-generate /> }
         @case ('history') { <gb-history /> }
         @case ('taste') { <gb-taste /> }
-        @case ('lab') { <gb-lab /> }
         @case ('settings') { <gb-settings /> }
       }
     </main>
     @if (hub.bridge.kind === 'mock') {
-      <p class="demo" data-testid="demo-note">Demo data in this browser preview. Open the desktop app for your own GIFs and keys.</p>
+      <p class="demo" data-testid="demo-note">Demo data in this browser preview. Open the desktop app for your own files and keys.</p>
     }
     @if (hub.toast(); as t) {
       <div class="toast" [class.note]="t.tone === 'note'" data-testid="copied" role="status" aria-live="polite">
@@ -115,6 +128,13 @@ export class App {
   protected readonly pq = signal('');
   protected readonly pi = signal(0);
   private readonly pbox = viewChild<ElementRef<HTMLInputElement>>('pbox');
+  private readonly mainEl = viewChild<ElementRef<HTMLElement>>('main');
+
+  protected readonly showSetupPill = computed(() => {
+    if (this.hub.checks() === null) return true;
+    if (!this.hub.pendingChecks().length) return true;
+    return !this.hub.isIgnored('setup');
+  });
 
   protected readonly setupLabel = computed(() => {
     if (this.hub.checks() === null) return 'Checking setup';
@@ -124,7 +144,7 @@ export class App {
 
   protected readonly setupTitle = computed(() => {
     const pending = this.hub.pendingChecks();
-    if (!pending.length) return 'gifbox is set up';
+    if (!pending.length) return 'Memebox is set up';
     return pending.map((c) => `${c.what}: ${c.msg}`).join('\n');
   });
 
@@ -140,7 +160,7 @@ export class App {
       {
         id: 'action-surprise',
         label: 'Surprise me',
-        hint: 'Copy a random GIF weighted by taste',
+        hint: 'Copy a random pick weighted by taste',
         icon: 'shuffle',
         run: () => {
           this.hub.go('search');
@@ -150,7 +170,7 @@ export class App {
       {
         id: 'action-fresh',
         label: 'Fresh now',
-        hint: 'New and trending GIFs from your sources',
+        hint: 'New and trending from your sources',
         icon: 'bolt',
         run: () => {
           this.hub.go('search');
@@ -158,14 +178,18 @@ export class App {
         },
       },
       {
-        id: 'action-favourites',
-        label: 'Open favourites',
-        hint: 'Saved GIFs you kept for later',
-        icon: 'star',
-        run: () => {
-          this.hub.go('search');
-          void this.hub.favourites();
-        },
+        id: 'action-library',
+        label: 'Open your library',
+        hint: 'Favourites, things you made and collections',
+        icon: 'library',
+        run: () => this.hub.go('library'),
+      },
+      {
+        id: 'action-remix',
+        label: 'Remix from your library',
+        hint: 'Pick something saved and add a twist',
+        icon: 'remix',
+        run: () => this.hub.go('remix'),
       },
     );
     if (this.hub.shown()) {
@@ -182,7 +206,7 @@ export class App {
     }
     list.push({
       id: 'action-setup',
-      label: 'Finish setup',
+      label: 'Open settings',
       hint: 'Keys, local folder, sources and hotkey',
       icon: 'settings',
       run: () => this.hub.go('settings'),
@@ -199,6 +223,12 @@ export class App {
   constructor() {
     effect(() => {
       if (this.palette()) queueMicrotask(() => this.pbox()?.nativeElement.focus());
+    });
+    // Every screen starts at its top; screens share one scroll container.
+    effect(() => {
+      this.hub.view();
+      const main = this.mainEl()?.nativeElement;
+      if (main) main.scrollTop = 0;
     });
   }
 

@@ -1,9 +1,11 @@
 //! SQLite history. Every state change is an event with a kind, a reason and a time.
 
 use crate::error::{msg, Result};
+use crate::id_of;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::HashMap;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -27,7 +29,31 @@ fn like_pattern(word: &str) -> String {
     p
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, Default, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum MediaKind {
+    #[default]
+    Gif,
+    Image,
+}
+
+impl MediaKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            MediaKind::Gif => "gif",
+            MediaKind::Image => "image",
+        }
+    }
+    pub fn parse(s: &str) -> MediaKind {
+        if s.eq_ignore_ascii_case("image") {
+            MediaKind::Image
+        } else {
+            MediaKind::Gif
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Gif {
     pub id: String,
     pub source: String,
@@ -41,6 +67,44 @@ pub struct Gif {
     pub path: Option<String>,
     /// The gif this one was made from (edit, meme).
     pub parent: Option<String>,
+    /// GIF or still picture.
+    #[serde(default)]
+    pub kind: MediaKind,
+}
+
+impl Default for Gif {
+    fn default() -> Self {
+        Gif {
+            id: String::new(),
+            source: String::new(),
+            title: String::new(),
+            url: String::new(),
+            preview: String::new(),
+            width: 0,
+            height: 0,
+            tags: Vec::new(),
+            path: None,
+            parent: None,
+            kind: MediaKind::Gif,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Collection {
+    pub id: String,
+    pub name: String,
+    pub created_at: i64,
+    pub count: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LibraryItem {
+    #[serde(flatten)]
+    pub gif: Gif,
+    pub favorite: bool,
+    pub collections: Vec<String>,
+    pub added_at: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -91,7 +155,8 @@ pub struct Store {
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS gifs(
   id TEXT PRIMARY KEY, source TEXT NOT NULL, title TEXT NOT NULL, url TEXT NOT NULL, preview TEXT NOT NULL,
-  w INTEGER NOT NULL, h INTEGER NOT NULL, tags TEXT NOT NULL, path TEXT, parent TEXT, first_seen INTEGER NOT NULL);
+  w INTEGER NOT NULL, h INTEGER NOT NULL, tags TEXT NOT NULL, path TEXT, parent TEXT, first_seen INTEGER NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'gif');
 CREATE TABLE IF NOT EXISTS events(
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, kind TEXT NOT NULL, gif TEXT, query TEXT, via TEXT,
   reason TEXT NOT NULL CHECK(length(trim(reason)) > 0), detail TEXT NOT NULL);
@@ -103,6 +168,12 @@ CREATE TABLE IF NOT EXISTS ledger(
   units REAL NOT NULL, cost REAL NOT NULL, note TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS variants(
   id TEXT PRIMARY KEY, ts INTEGER NOT NULL, parent_query TEXT NOT NULL, text TEXT NOT NULL, how TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS collections(
+  id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, created_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS collection_items(
+  collection_id TEXT NOT NULL, gif_id TEXT NOT NULL, added_at INTEGER NOT NULL,
+  PRIMARY KEY(collection_id, gif_id));
+CREATE TABLE IF NOT EXISTS prefs(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 ";
 
 impl Store {
@@ -113,6 +184,21 @@ impl Store {
         let conn = Connection::open(path)?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.execute_batch(SCHEMA)?;
+        // Databases made before media kinds existed keep their rows and gain the column.
+        let has_kind = {
+            let mut st = conn.prepare("PRAGMA table_info(gifs)")?;
+            let found = st
+                .query_map([], |r| r.get::<_, String>(1))?
+                .filter_map(|n| n.ok())
+                .any(|n| n == "kind");
+            found
+        };
+        if !has_kind {
+            conn.execute(
+                "ALTER TABLE gifs ADD COLUMN kind TEXT NOT NULL DEFAULT 'gif'",
+                [],
+            )?;
+        }
         Ok(Store { conn })
     }
 
@@ -124,11 +210,11 @@ impl Store {
 
     pub fn upsert_gif(&self, g: &Gif) -> Result<()> {
         self.conn.execute(
-            "INSERT INTO gifs(id,source,title,url,preview,w,h,tags,path,parent,first_seen) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)
+            "INSERT INTO gifs(id,source,title,url,preview,w,h,tags,path,parent,kind,first_seen) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)
              ON CONFLICT(id) DO UPDATE SET title=excluded.title, url=excluded.url, preview=excluded.preview,
-               w=MAX(gifs.w,excluded.w), h=MAX(gifs.h,excluded.h), tags=excluded.tags,
+               w=MAX(gifs.w,excluded.w), h=MAX(gifs.h,excluded.h), tags=excluded.tags, kind=excluded.kind,
                path=COALESCE(excluded.path,gifs.path), parent=COALESCE(excluded.parent,gifs.parent)",
-            params![g.id, g.source, g.title, g.url, g.preview, g.width, g.height, g.tags.join(","), g.path, g.parent, now_ms()],
+            params![g.id, g.source, g.title, g.url, g.preview, g.width, g.height, g.tags.join(","), g.path, g.parent, g.kind.as_str(), now_ms()],
         )?;
         Ok(())
     }
@@ -141,6 +227,7 @@ impl Store {
 
     fn row_gif(r: &rusqlite::Row) -> rusqlite::Result<Gif> {
         let tags: String = r.get(7)?;
+        let kind: String = r.get(10)?;
         Ok(Gif {
             id: r.get(0)?,
             source: r.get(1)?,
@@ -156,10 +243,11 @@ impl Store {
                 .collect(),
             path: r.get(8)?,
             parent: r.get(9)?,
+            kind: MediaKind::parse(&kind),
         })
     }
 
-    const GIF_COLS: &'static str = "id,source,title,url,preview,w,h,tags,path,parent";
+    const GIF_COLS: &'static str = "id,source,title,url,preview,w,h,tags,path,parent,kind";
 
     pub fn gif(&self, id: &str) -> Result<Option<Gif>> {
         Ok(self
@@ -314,6 +402,22 @@ impl Store {
         Ok(found)
     }
 
+    pub fn pref(&self, key: &str) -> Result<Option<String>> {
+        Ok(self
+            .conn
+            .query_row("SELECT value FROM prefs WHERE key=?1", [key], |r| r.get(0))
+            .optional()?)
+    }
+
+    pub fn set_pref(&self, key: &str, value: &str) -> Result<()> {
+        self.conn.execute(
+            "INSERT INTO prefs(key,value) VALUES(?1,?2)
+             ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            params![key, value],
+        )?;
+        Ok(())
+    }
+
     /// Gifs whose latest favorite/unfavorite event is a favorite.
     pub fn favorites(&self) -> Result<Vec<Gif>> {
         let mut st = self.conn.prepare(&format!(
@@ -408,4 +512,231 @@ impl Store {
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(v)
     }
+
+    // ---- personal library and collections -----------------------------------------------------------------------
+
+    fn all_gifs_seen(&self) -> Result<Vec<(Gif, i64)>> {
+        let mut st = self
+            .conn
+            .prepare(&format!("SELECT {}, first_seen FROM gifs", Self::GIF_COLS))?;
+        let rows = st
+            .query_map([], |r| {
+                let g = Self::row_gif(r)?;
+                let seen: i64 = r.get(11)?;
+                Ok((g, seen))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+
+    fn favorite_events(&self) -> Result<HashMap<String, i64>> {
+        let mut st = self.conn.prepare(
+            "SELECT e.gif, e.ts FROM events e
+             WHERE e.kind IN ('favorite','unfavorite') AND e.gif IS NOT NULL
+               AND e.id = (SELECT MAX(id) FROM events WHERE gif=e.gif AND kind IN ('favorite','unfavorite'))
+               AND e.kind='favorite'",
+        )?;
+        let rows = st
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?)))?
+            .collect::<rusqlite::Result<HashMap<_, _>>>()?;
+        Ok(rows)
+    }
+
+    pub fn collections(&self) -> Result<Vec<Collection>> {
+        let mut st = self.conn.prepare(
+            "SELECT c.id, c.name, c.created_at, COUNT(ci.gif_id)
+             FROM collections c LEFT JOIN collection_items ci ON ci.collection_id=c.id
+             GROUP BY c.id ORDER BY c.created_at ASC, c.name ASC",
+        )?;
+        let rows = st
+            .query_map([], |r| {
+                Ok(Collection {
+                    id: r.get(0)?,
+                    name: r.get(1)?,
+                    created_at: r.get(2)?,
+                    count: r.get(3)?,
+                })
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+
+    pub fn collection(&self, id: &str) -> Result<Option<Collection>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT c.id, c.name, c.created_at, COUNT(ci.gif_id)
+                 FROM collections c LEFT JOIN collection_items ci ON ci.collection_id=c.id
+                 WHERE c.id=?1 GROUP BY c.id",
+                [id],
+                |r| {
+                    Ok(Collection {
+                        id: r.get(0)?,
+                        name: r.get(1)?,
+                        created_at: r.get(2)?,
+                        count: r.get(3)?,
+                    })
+                },
+            )
+            .optional()?)
+    }
+
+    pub fn create_collection(&self, name: &str) -> Result<Collection> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(msg("a collection needs a name"));
+        }
+        let id = id_of(&["collection", &name.to_lowercase()]);
+        self.conn.execute(
+            "INSERT OR IGNORE INTO collections(id,name,created_at) VALUES(?1,?2,?3)",
+            params![id, name, now_ms()],
+        )?;
+        // Same name (any case) returns the existing collection.
+        let found = self
+            .conn
+            .query_row(
+                "SELECT id FROM collections WHERE name=?1 COLLATE NOCASE",
+                [name],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()?
+            .ok_or_else(|| msg("could not create collection"))?;
+        self.collection(&found)?
+            .ok_or_else(|| msg("collection disappeared"))
+    }
+
+    pub fn rename_collection(&self, id: &str, name: &str) -> Result<Collection> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(msg("a collection needs a name"));
+        }
+        let changed = self.conn.execute(
+            "UPDATE collections SET name=?2 WHERE id=?1",
+            params![id, name],
+        )?;
+        if changed == 0 {
+            return Err(msg(format!("no collection {id}")));
+        }
+        self.collection(id)?
+            .ok_or_else(|| msg(format!("no collection {id}")))
+    }
+
+    pub fn delete_collection(&self, id: &str) -> Result<()> {
+        let tx = self.conn.unchecked_transaction()?;
+        tx.execute("DELETE FROM collection_items WHERE collection_id=?1", [id])?;
+        let changed = tx.execute("DELETE FROM collections WHERE id=?1", [id])?;
+        tx.commit()?;
+        if changed == 0 {
+            return Err(msg(format!("no collection {id}")));
+        }
+        Ok(())
+    }
+
+    pub fn set_collection_item(&self, collection_id: &str, gif_id: &str, on: bool) -> Result<()> {
+        if self.collection(collection_id)?.is_none() {
+            return Err(msg(format!("no collection {collection_id}")));
+        }
+        if on {
+            self.conn.execute(
+                "INSERT OR IGNORE INTO collection_items(collection_id,gif_id,added_at) VALUES(?1,?2,?3)",
+                params![collection_id, gif_id, now_ms()],
+            )?;
+        } else {
+            self.conn.execute(
+                "DELETE FROM collection_items WHERE collection_id=?1 AND gif_id=?2",
+                params![collection_id, gif_id],
+            )?;
+        }
+        Ok(())
+    }
+
+    pub fn collections_for(&self, gif_id: &str) -> Result<Vec<String>> {
+        let mut st = self.conn.prepare(
+            "SELECT ci.collection_id FROM collection_items ci
+             JOIN collections c ON c.id=ci.collection_id
+             WHERE ci.gif_id=?1 ORDER BY c.created_at ASC, c.name ASC",
+        )?;
+        let rows = st
+            .query_map([gif_id], |r| r.get(0))?
+            .collect::<rusqlite::Result<Vec<String>>>()?;
+        Ok(rows)
+    }
+
+    fn collection_memberships(&self) -> Result<HashMap<String, Vec<(String, i64)>>> {
+        let mut st = self
+            .conn
+            .prepare("SELECT gif_id, collection_id, added_at FROM collection_items")?;
+        let mut map: HashMap<String, Vec<(String, i64)>> = HashMap::new();
+        let rows = st.query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, i64>(2)?,
+            ))
+        })?;
+        for row in rows {
+            let (gif, col, at) = row?;
+            map.entry(gif).or_default().push((col, at));
+        }
+        Ok(map)
+    }
+
+    /// Everything the person kept, made or sorted into a collection. `find` matches every word across
+    /// title, source, tags and collection names.
+    pub fn library(&self, find: Option<&str>) -> Result<Vec<LibraryItem>> {
+        let favs = self.favorite_events()?;
+        let collections = self.collections()?;
+        let col_names: HashMap<&str, &str> = collections
+            .iter()
+            .map(|c| (c.id.as_str(), c.name.as_str()))
+            .collect();
+        let memberships = self.collection_memberships()?;
+        let words: Vec<String> = find
+            .unwrap_or("")
+            .split_whitespace()
+            .map(|w| w.to_lowercase())
+            .collect();
+        let mut out = Vec::new();
+        for (gif, first_seen) in self.all_gifs_seen()? {
+            let members = memberships.get(&gif.id).cloned().unwrap_or_default();
+            let favorite = favs.contains_key(&gif.id);
+            let made = is_made(&gif);
+            if !favorite && !made && members.is_empty() {
+                continue;
+            }
+            let collection_ids: Vec<String> = members.iter().map(|(c, _)| c.clone()).collect();
+            if !words.is_empty() {
+                let names: Vec<&str> = collection_ids
+                    .iter()
+                    .filter_map(|id| col_names.get(id.as_str()).copied())
+                    .collect();
+                let hay = format!(
+                    "{} {} {} {}",
+                    gif.title,
+                    gif.source,
+                    gif.tags.join(" "),
+                    names.join(" ")
+                )
+                .to_lowercase();
+                if !words.iter().all(|w| hay.contains(w.as_str())) {
+                    continue;
+                }
+            }
+            let fav_at = favs.get(&gif.id).copied().unwrap_or(0);
+            let col_at = members.iter().map(|(_, at)| *at).max().unwrap_or(0);
+            let added_at = first_seen.max(fav_at).max(col_at);
+            out.push(LibraryItem {
+                gif,
+                favorite,
+                collections: collection_ids,
+                added_at,
+            });
+        }
+        out.sort_by_key(|a| std::cmp::Reverse(a.added_at));
+        Ok(out)
+    }
+}
+
+fn is_made(g: &Gif) -> bool {
+    matches!(g.source.as_str(), "edit" | "meme" | "generated") || g.source.starts_with("gen:")
 }

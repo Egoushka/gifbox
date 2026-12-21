@@ -1,5 +1,7 @@
 // Shapes mirror gifbox-core's JSON (see crates/gifbox-cli/src/main.rs for each view).
 
+export type MediaKind = 'gif' | 'image';
+
 export interface Gif {
   id: string;
   source: string;
@@ -13,6 +15,21 @@ export interface Gif {
   path: string | null;
   /** The gif this one was made from (edit, meme). */
   parent: string | null;
+  /** Animated GIF or still picture. */
+  kind?: MediaKind;
+}
+
+export interface Collection {
+  id: string;
+  name: string;
+  created_at: number;
+  count: number;
+}
+
+export interface LibraryItem extends Gif {
+  favorite: boolean;
+  collections: string[];
+  added_at: number;
 }
 
 export interface Hit extends Gif {
@@ -98,7 +115,11 @@ export type Op =
   | { op: 'reverse' }
   | { op: 'boomerang' }
   | { op: 'width'; px: number }
-  | { op: 'loop'; times?: number | null };
+  | { op: 'loop'; times?: number | null }
+  | { op: 'rotate'; degrees: number }
+  | { op: 'flip'; horizontal?: boolean; vertical?: boolean }
+  | { op: 'adjust'; brightness?: number; contrast?: number; saturation?: number }
+  | { op: 'trim'; start?: number; end?: number };
 
 /** The result of using a GIF: where it is, and whether it reached the clipboard. */
 export interface Made {

@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { BRIDGE, Bridge } from './bridge/bridge';
 import { Check, Gif, Hit, Made, SearchOut, Variant } from './bridge/types';
 
-export type View = 'search' | 'editor' | 'generate' | 'history' | 'taste' | 'lab' | 'settings';
+export type View = 'search' | 'library' | 'editor' | 'generate' | 'history' | 'taste' | 'remix' | 'settings';
 
 export interface Toast {
   id: number;
@@ -33,6 +33,10 @@ export class Hub {
   readonly toast = signal<Toast | null>(null);
   readonly editing = signal<Gif | null>(null);
   readonly favs = signal<ReadonlySet<string>>(new Set());
+  /** Notices dismissed forever, loaded from the backend and shared by the banner, pill and Settings. */
+  readonly ignored = signal<ReadonlySet<string>>(new Set());
+  /** Bumped when the library or favorites change, so open screens refresh their copy. */
+  readonly libraryVersion = signal(0);
   /** Bumped when the search box should take focus (summon, nav to Search). */
   readonly focusSearch = signal(0);
   /** Last doctor report, shared by the top bar, Search and Settings. */
@@ -50,8 +54,45 @@ export class Hub {
       (g) => this.favs.set(new Set(g.map((x) => x.id))),
       () => {},
     );
+    this.bridge.ignoredNotices().then(
+      (ids) => this.ignored.set(new Set(ids)),
+      () => {},
+    );
     this.bridge.onSummon(() => this.summon()).catch(() => {});
     void this.refreshChecks();
+  }
+
+  isIgnored(id: string): boolean {
+    return this.ignored().has(id);
+  }
+
+  /** Hide a notice forever; the choice is stored by the engine and survives restarts. */
+  async dismissNotice(id: string): Promise<void> {
+    try {
+      const ids = await this.bridge.ignoreNotice(id, true, 'dismissed forever');
+      this.ignored.set(new Set(ids));
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  async restoreNotice(id: string): Promise<void> {
+    try {
+      const ids = await this.bridge.ignoreNotice(id, false, 'showed a dismissed notice again');
+      this.ignored.set(new Set(ids));
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  async exportItem(g: Gif): Promise<void> {
+    this.error.set(null);
+    try {
+      const m = await this.bridge.exportItem(g.id, 'exported from the library');
+      this.say(`Exported "${g.title || g.id}" to ${m.path}`);
+    } catch (e) {
+      this.fail(e);
+    }
   }
 
   go(v: View) {
@@ -216,13 +257,25 @@ export class Hub {
     }
   }
 
-  /** Tell the user what happened to a GIF they used, then get out of the way. */
+  /** Copy an item from the library or history without relying on the results grid. */
+  async copyItem(g: Gif, reason = 'copied from the library') {
+    this.error.set(null);
+    try {
+      this.announce(await this.bridge.pick(g.id, { copy: true, reason }));
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
+  /** Tell the user what happened to a GIF they used, and keep the window open. */
   announce(m: Made) {
     if (m.copied) {
       this.say(`Copied "${m.gif.title || m.gif.id}". Paste it anywhere.`);
-      void this.bridge.hide();
     } else {
       this.say(`Saved "${m.gif.title || m.gif.id}"${m.note ? `, not copied: ${m.note}` : ''}`, 'note');
+    }
+    if (['edit', 'meme', 'generated'].includes(m.gif.source) || m.gif.source.startsWith('gen:')) {
+      this.libraryVersion.update((n) => n + 1);
     }
   }
 
@@ -246,6 +299,7 @@ export class Hub {
         else n.delete(g.id);
         return n;
       });
+      this.libraryVersion.update((n) => n + 1);
     } catch (e) {
       this.fail(e);
     }

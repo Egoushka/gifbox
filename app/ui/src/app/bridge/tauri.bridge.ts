@@ -2,8 +2,8 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { Bridge } from './bridge';
 import {
-  Check, Defs, EnvEntry, Gif, GifEvent, LabRow, LedgerRow, Made, Op, PreviewOut, Profile, SearchOut, SearchParams,
-  Template, Variant,
+  Check, Collection, Defs, EnvEntry, Gif, GifEvent, LabRow, LedgerRow, LibraryItem, Made, Op, PreviewOut, Profile,
+  SearchOut, SearchParams, Template, Variant,
 } from './types';
 
 /** Talks to the Rust commands in app/ui/src-tauri. Argument names are camelCase, as Tauri expects. */
@@ -30,6 +30,33 @@ export class TauriBridge implements Bridge {
   }
   favorites() {
     return invoke<Gif[]>('favorites');
+  }
+  library(find?: string) {
+    return invoke<LibraryItem[]>('library', { find: find ?? null });
+  }
+  collections() {
+    return invoke<Collection[]>('collections');
+  }
+  createCollection(name: string, reason?: string) {
+    return invoke<Collection>('create_collection', { name, reason: reason ?? null });
+  }
+  renameCollection(id: string, name: string, reason?: string) {
+    return invoke<Collection>('rename_collection', { id, name, reason: reason ?? null });
+  }
+  async deleteCollection(id: string, reason?: string) {
+    await invoke('delete_collection', { id, reason: reason ?? null });
+  }
+  async setCollectionItem(collectionId: string, gifId: string, on: boolean, reason?: string) {
+    await invoke('set_collection_item', { collection: collectionId, gif: gifId, on, reason: reason ?? null });
+  }
+  exportItem(id: string, reason?: string) {
+    return invoke<Made>('export_item', { id, reason: reason ?? null });
+  }
+  ignoredNotices() {
+    return invoke<string[]>('ignored_notices');
+  }
+  ignoreNotice(id: string, on: boolean, reason?: string) {
+    return invoke<string[]>('ignore_notice', { id, on, reason: reason ?? null });
   }
   ideas(query: string) {
     return invoke<Variant[]>('ideas', { query, reason: null });

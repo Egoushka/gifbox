@@ -110,17 +110,35 @@ try {
   await page.locator('[data-testid=card] .pic').nth(1).click();
   await page.waitForSelector('[data-testid=copied]');
 
-  // Editor: pick a GIF from the results, add a caption, the preview changes.
+  // Editor: pick a GIF from the results, add a caption, rotate/flip/adjust, the preview changes.
   await page.locator('[data-testid=card] button[aria-label=Edit]').first().click();
   await page.waitForSelector('[data-testid=preview] img');
-  const before = await page.locator('[data-testid=preview] img').getAttribute('src');
+  const previewSrc = () => page.locator('[data-testid=preview] img').getAttribute('src');
+  let before = await previewSrc();
   await page.fill('[data-testid=top]', 'WHEN IT SHIPS');
   await page.waitForFunction((b) => document.querySelector('[data-testid=preview] img')?.getAttribute('src') !== b, before);
   check(true, 'editor preview changes with a caption');
+  before = await previewSrc();
+  await page.click('[data-testid=rotate]');
+  await page.waitForFunction((b) => document.querySelector('[data-testid=preview] img')?.getAttribute('src') !== b, before);
+  check((await page.locator('[data-testid=rotate]').innerText()).includes('90°'), 'editor rotates a GIF');
+  before = await previewSrc();
+  await page.check('[data-testid=flip-h]');
+  await page.waitForFunction((b) => document.querySelector('[data-testid=preview] img')?.getAttribute('src') !== b, before);
+  before = await previewSrc();
+  await page.locator('[data-testid=brightness]').evaluate((el) => {
+    el.value = '1.2';
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await page.waitForFunction((b) => document.querySelector('[data-testid=preview] img')?.getAttribute('src') !== b, before);
+  check(true, 'editor flips and adjusts colour');
   await settle();
   await shot('editor');
+  await page.click('[data-testid=make]');
+  await page.waitForSelector('[data-testid=copied]');
+  check(/Copied/.test(await page.locator('[data-testid=copied]').innerText()), 'editor copy keeps the editor open');
 
-  for (const [id, name] of [['history', 'history'], ['taste', 'taste'], ['lab', 'lab'], ['settings', 'doctor']]) {
+  for (const [id, name] of [['history', 'history'], ['taste', 'taste'], ['settings', 'doctor']]) {
     await page.click(`[data-testid=nav-${id}]`);
     await settle();
     await shot(name);
@@ -155,6 +173,7 @@ try {
   await shot('settings-setup');
   await page.click('[data-testid=nav-history]');
   await page.waitForSelector('[data-testid=events] li');
+  check((await page.evaluate(() => document.querySelector('main')?.scrollTop)) === 0, 'switching screens resets scroll to top');
   const kinds = await page.locator('[data-testid=events] .kind').allInnerTexts();
   check(kinds.includes('search') && kinds.includes('copy'), `history records what happened (${[...new Set(kinds)].join(', ')})`);
 
@@ -173,9 +192,65 @@ try {
   check(true, 'history undo shows its own event');
   await shot('history');
 
-  await page.click('[data-testid=nav-lab]');
-  await page.waitForSelector('[data-testid=lab] .lab-row', { timeout: 3000 }).catch(() => {});
-  check((await page.locator('[data-testid=lab] .lab-row').count()) >= 1, 'lab shows variant bars');
+  // Search includes still pictures and can filter to them; save one to the library.
+  await page.click('[data-testid=nav-search]');
+  await page.fill('[data-testid=query]', 'cat');
+  await page.waitForSelector('[data-testid=results] [data-testid=kind-badge]');
+  const allCards = await page.locator('[data-testid=results] [data-testid=card]').count();
+  const allPictures = await page.locator('[data-testid=results] [data-testid=kind-badge]').count();
+  check(allPictures >= 1 && allPictures < allCards, `search mixes pictures and GIFs (${allPictures}/${allCards} pictures)`);
+  await page.click('[data-testid=filter-image]');
+  await settle();
+  const shownCards = await page.locator('[data-testid=results] [data-testid=card]').count();
+  const shownBadges = await page.locator('[data-testid=results] [data-testid=kind-badge]').count();
+  check(shownCards >= 1 && shownCards === shownBadges, `picture filter shows only pictures (${shownCards})`);
+  await page.locator('[data-testid=results] [data-testid=card] button[aria-label=Favourite]').first().click();
+  await settle();
+
+  // Library: find the saved picture, create a collection, file and rename it, export and copy.
+  await page.click('[data-testid=nav-library]');
+  await page.waitForSelector('[data-testid=library-card]');
+  check((await page.locator('[data-testid=library-card]').count()) >= 2, 'library lists favourites and pictures');
+  check((await page.locator('[data-testid=library-card][data-kind=image]').count()) >= 1, 'library shows a saved picture');
+  await page.fill('[data-testid=collection-name]', 'Reactions');
+  await page.click('[data-testid=collection-create]');
+  await page.waitForSelector('[data-testid=collection-chip-col-1]');
+  check((await page.locator('[data-testid=collection-chip-col-1]').innerText()).includes('Reactions'), 'library creates a collection');
+  await page.locator('[data-testid=library-card][data-kind=image] input[type=checkbox]').first().check();
+  await page.waitForFunction(() => document.querySelector('[data-testid=collection-chip-col-1]')?.textContent?.includes('1'));
+  await page.click('[data-testid=collection-chip-col-1]');
+  await page.waitForSelector('[data-testid=collection-manage]');
+  await page.fill('[data-testid=collection-rename-input]', 'Mood');
+  await page.click('[data-testid=collection-rename]');
+  await page.waitForFunction(() => document.querySelector('[data-testid=collection-chip-col-1]')?.textContent?.includes('Mood'));
+  check((await page.locator('[data-testid=library-card]').count()) === 1, 'collection filter shows only its item');
+  await page.locator('[data-testid=library-card] button[aria-label=Export]').click();
+  await page.waitForFunction(() => document.querySelector('[data-testid=copied]')?.textContent?.includes('Exported'));
+  check(/Exported/.test(await page.locator('[data-testid=copied]').innerText()), 'library exports an item');
+  await page.evaluate(() => document.querySelector('main')?.scrollTo(0, 0));
+  await settle();
+  await shot('library');
+  await page.locator('[data-testid=library-card] button[aria-label=Copy]').click();
+  await page.waitForFunction(() => document.querySelector('[data-testid=copied]')?.textContent?.includes('Copied'));
+  check(true, 'library copies an item and stays open');
+
+  // Remix: pick the saved picture, caption it, make a new meme; historical stats live under a disclosure.
+  await page.click('[data-testid=nav-remix]');
+  await page.waitForSelector('[data-testid=remix]');
+  await page.locator('[data-testid=remix-source][data-id=p1]').click();
+  await page.waitForSelector('[data-testid=remix-source-panel]');
+  check((await page.locator('[data-testid=remix-recipe-speed]').count()) === 0, 'still pictures do not offer motion recipes');
+  check((await page.locator('[data-testid=remix-recipe-caption]').count()) === 1, 'still pictures keep the caption recipe');
+  await page.fill('[data-testid=remix-top]', 'MEOW');
+  await page.click('[data-testid=remix-make]');
+  await page.waitForSelector('[data-testid=remix-result]');
+  check(/Copied/.test(await page.locator('[data-testid=copied]').innerText()), 'remix makes and copies a new meme');
+  await page.evaluate(() => document.querySelector('main')?.scrollTo(0, 0));
+  await settle();
+  await shot('remix');
+  await page.locator('[data-testid=lab-stats] summary').scrollIntoViewIfNeeded();
+  await page.locator('[data-testid=lab-stats] summary').click();
+  check((await page.locator('[data-testid=lab] .lab-row').count()) >= 1, 'remix explains past search phrasings');
 
   // Generate shows spend as a plain number.
   await page.click('[data-testid=nav-generate]');
@@ -197,6 +272,18 @@ try {
   await settle();
   check(/Nothing here yet/.test(await page.locator('main').innerText()), 'history empty state');
   await shot('taste-empty');
+
+  // Notices can be hidden forever and restored from Settings.
+  await page.click('[data-testid=nav-search]');
+  await page.waitForSelector('[data-testid=setup-banner]');
+  await page.click('[data-testid=dismiss-setup]');
+  await page.waitForFunction(() => !document.querySelector('[data-testid=setup-banner]') && !document.querySelector('[data-testid=setup-pill]'));
+  check(true, 'setup notice hides forever');
+  await page.click('[data-testid=nav-settings]');
+  await page.click('[data-testid=toggle-setup-notice]');
+  await page.click('[data-testid=nav-search]');
+  await page.waitForSelector('[data-testid=setup-banner]');
+  check(true, 'setup notice can be restored from Settings');
 
   check(errors.length === 0, `zero console errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
 } catch (e) {

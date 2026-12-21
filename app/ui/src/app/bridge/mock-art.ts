@@ -19,6 +19,15 @@ export interface Render {
   speed?: number;
   reverse?: boolean;
   boomerang?: boolean;
+  /** Clockwise degrees: 0, 90, 180 or 270. */
+  rotate?: number;
+  flipH?: boolean;
+  flipV?: boolean;
+  brightness?: number;
+  contrast?: number;
+  saturation?: number;
+  /** A still picture rather than an animated GIF. */
+  still?: boolean;
 }
 
 const PERIOD: Record<Move, number> = { bounce: 1.1, wobble: 1.4, spin: 2.4, pulse: 1.2, slide: 1.8 };
@@ -57,27 +66,33 @@ function caption(text: string | undefined, y: number): string {
 
 /** The SVG source for one GIF at a size, with the edit settings applied as animation settings. */
 export function svgSource(a: Art, r: Render): string {
+  const still = !!r.still;
   const dur = PERIOD[a.move] / Math.max(r.speed ?? 1, 0.05);
   const dir = r.boomerang ? 'alternate' : r.reverse ? 'reverse' : 'normal';
   const timing = a.move === 'spin' || a.move === 'slide' ? 'linear' : 'ease-in-out';
   const bubbles = [40, 110, 220, 280]
     .map(
       (x, i) =>
-        `<circle cx="${x}" cy="${230 + i * 14}" r="${6 + i * 3}" fill="hsla(${a.hue + 40},90%,85%,.35)" style="animation:drift ${(3 + i) / (r.speed ?? 1)}s linear infinite ${dir}"/>`,
+        `<circle cx="${x}" cy="${230 + i * 14}" r="${6 + i * 3}" fill="hsla(${a.hue + 40},90%,85%,.35)"${still ? '' : ` style="animation:drift ${(3 + i) / (r.speed ?? 1)}s linear infinite ${dir}"`}/>`,
     )
     .join('');
+  const motion = still ? '' : `animation:${a.move} ${dur}s ${timing} infinite ${dir}`;
   const body = `
-<g style="transform-origin:160px 120px;animation:${a.move} ${dur}s ${timing} infinite ${dir}">
+<g style="transform-origin:160px 120px;${motion}">
   <circle cx="160" cy="120" r="66" fill="hsl(${(a.hue + 150) % 360},90%,68%)"/>
   <circle cx="160" cy="120" r="66" fill="none" stroke="hsla(${a.hue},60%,20%,.35)" stroke-width="4"/>
   <circle cx="136" cy="104" r="9" fill="#fff"/><circle cx="184" cy="104" r="9" fill="#fff"/>
   <circle cx="138" cy="106" r="4.5" fill="#2a1233"/><circle cx="186" cy="106" r="4.5" fill="#2a1233"/>
   ${mouth(a.mouth)}
 </g>`;
+  const sx = r.flipH ? -1 : 1;
+  const sy = r.flipV ? -1 : 1;
+  const look = `transform-origin:160px 120px;transform:rotate(${r.rotate ?? 0}deg) scale(${sx},${sy});filter:brightness(${r.brightness ?? 1}) contrast(${r.contrast ?? 1}) saturate(${r.saturation ?? 1})`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 240" width="${r.w}" height="${r.h}">
-<style>${KEYFRAMES}</style>
+${still ? '' : `<style>${KEYFRAMES}</style>`}
 <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${a.hue},80%,52%)"/><stop offset="1" stop-color="hsl(${(a.hue + 60) % 360},75%,32%)"/></linearGradient></defs>
-<rect width="320" height="240" fill="url(#g)"/>${bubbles}${body}${caption(r.top, 38)}${caption(r.bottom, 224)}
+<g style="${look}"><rect width="320" height="240" fill="url(#g)"/>${bubbles}${body}</g>
+${caption(r.top, 38)}${caption(r.bottom, 224)}
 </svg>`;
 }
 

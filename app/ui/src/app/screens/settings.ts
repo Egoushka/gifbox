@@ -31,7 +31,7 @@ const FIELD_GROUPS: FieldGroup[] = [
   {
     id: 'folder',
     title: 'Local GIFs',
-    blurb: 'Point gifbox at a folder of your own GIFs. Create the default one here if it does not exist yet.',
+    blurb: 'Point Memebox at a folder of your own GIFs and pictures. Create the default one here if it does not exist yet.',
     fields: [
       { name: 'GIFBOX_FOLDER', label: 'Local GIF folder', secret: false, placeholder: '~/Pictures/gifs', hint: 'Absolute path or ~/ folder. Defaults to ~/Pictures/gifs.' },
     ],
@@ -60,7 +60,7 @@ const FIELD_GROUPS: FieldGroup[] = [
   {
     id: 'desktop',
     title: 'Desktop',
-    blurb: 'The global shortcut brings gifbox back from anywhere. Changes apply as soon as you save.',
+    blurb: 'The global shortcut brings Memebox back from anywhere. Changes apply as soon as you save.',
     fields: [
       { name: 'GIFBOX_HOTKEY', label: 'Global hotkey', secret: false, placeholder: 'CommandOrControl+Shift+G', hint: 'For example CommandOrControl+Shift+G or Alt+Space.' },
     ],
@@ -75,7 +75,7 @@ const FIELD_GROUPS: FieldGroup[] = [
       <div>
         <p class="eyebrow">Setup</p>
         <h1>Settings</h1>
-        <p class="lead">Keys, folder, sources and hotkey. Everything gifbox needs is here.</p>
+        <p class="lead">Keys, folder, sources and hotkey. Everything Memebox needs is here.</p>
       </div>
       <button type="button" class="btn" (click)="reload()" [disabled]="busy()" data-testid="doctor-refresh">
         <gb-icon name="bolt" /> Refresh checks
@@ -126,6 +126,18 @@ const FIELD_GROUPS: FieldGroup[] = [
         <div class="section-head">
           <h2>Keys, folder and preferences</h2>
           <span class="muted">Saved to the private <code>env</code> file in the config folder. Values are never shown again.</span>
+        </div>
+        <div class="notice-prefs" data-testid="notice-prefs">
+          <div>
+            <b>Reminders</b>
+            <small>Hide the setup banner and pill forever, or bring them back later.</small>
+          </div>
+          <button type="button" class="btn small" (click)="toggleNotice('setup')" data-testid="toggle-setup-notice">
+            <gb-icon name="alert" /> {{ hub.isIgnored('setup') ? 'Show setup reminder' : 'Hide setup reminder' }}
+          </button>
+          <button type="button" class="btn small" (click)="toggleNotice('skipped')" data-testid="toggle-skipped-notice">
+            <gb-icon name="skip" /> {{ hub.isIgnored('skipped') ? 'Show skipped-source notice' : 'Hide skipped-source notice' }}
+          </button>
         </div>
         <div class="field-groups">
           @for (g of groups; track g.id) {
@@ -247,7 +259,7 @@ const FIELD_GROUPS: FieldGroup[] = [
   `,
 })
 export class Settings {
-  private readonly hub = inject(Hub);
+  protected readonly hub = inject(Hub);
   protected readonly checks = signal<Check[]>([]);
   protected readonly defs = signal<Defs | null>(null);
   protected readonly err = signal<string | null>(null);
@@ -416,6 +428,11 @@ export class Settings {
       if (hit) return hit.label;
     }
     return name;
+  }
+
+  protected toggleNotice(id: string) {
+    if (this.hub.isIgnored(id)) void this.hub.restoreNotice(id);
+    else void this.hub.dismissNotice(id);
   }
 
   protected cost(e: DefEntry): string {

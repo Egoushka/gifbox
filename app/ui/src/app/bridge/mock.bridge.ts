@@ -1,8 +1,8 @@
 import { Bridge } from './bridge';
 import { Art, svgUri } from './mock-art';
 import {
-  Check, Defs, EnvEntry, Gif, GifEvent, Hit, LabRow, LedgerRow, Made, Op, PreviewOut, Profile, SearchOut, SearchParams,
-  Template, Variant,
+  Check, Collection, Defs, EnvEntry, Gif, GifEvent, Hit, LabRow, LedgerRow, LibraryItem, Made, MediaKind, Op,
+  PreviewOut, Profile, SearchOut, SearchParams, Template, Variant,
 } from './types';
 
 interface Seed {
@@ -11,6 +11,7 @@ interface Seed {
   tags: string[];
   source: string;
   art: Art;
+  kind?: MediaKind;
 }
 
 const SEEDS: Seed[] = [
@@ -30,6 +31,9 @@ const SEEDS: Seed[] = [
   { id: 'b5', title: 'Thumbs up, sort of', tags: ['ok', 'thumbs', 'approve', 'fine'], source: 'giphy', art: { hue: 130, move: 'bounce', mouth: 'smile' } },
   { id: 'b6', title: 'Nervous laughter', tags: ['nervous', 'laugh', 'awkward', 'sweat'], source: 'giphy', art: { hue: 340, move: 'wobble', mouth: 'grin' } },
   { id: 'b7', title: 'Confetti time', tags: ['confetti', 'party', 'celebrate', 'birthday'], source: 'local', art: { hue: 300, move: 'spin', mouth: 'grin' } },
+  { id: 'p1', title: 'Cat staring into the camera', tags: ['cat', 'staring', 'photo', 'judging', 'reaction'], source: 'openverse', kind: 'image', art: { hue: 35, move: 'pulse', mouth: 'flat' } },
+  { id: 'p2', title: 'Confused dog with sunglasses', tags: ['dog', 'confused', 'sunglasses', 'photo', 'meme'], source: 'openverse', kind: 'image', art: { hue: 210, move: 'wobble', mouth: 'o' } },
+  { id: 'p3', title: 'Burning room illustration', tags: ['fire', 'room', 'illustration', 'chaos', 'calm'], source: 'openverse', kind: 'image', art: { hue: 4, move: 'pulse', mouth: 'smile' } },
 ];
 
 const SYNONYMS: Record<string, string[]> = {
@@ -84,6 +88,12 @@ export class MockBridge implements Bridge {
   private events: GifEvent[] = [];
   private variants = new Map<string, Variant>();
   private favs = new Set<string>();
+  private collections_: Collection[] = [];
+  private collectionItems = new Map<string, Set<string>>();
+  private addedAt = new Map<string, number>();
+  private ignored = new Set<string>();
+  /** Exports performed in the mock, for tests. */
+  readonly exported: { id: string; path: string }[] = [];
   private ledger: LedgerRow[] = [];
   private nextEvent = 1;
   private nextMade = 1;
@@ -103,7 +113,8 @@ export class MockBridge implements Bridge {
     for (const s of SEEDS) {
       const g: Gif = {
         id: s.id, source: s.source, title: s.title, url: `mock://${s.id}`,
-        preview: svgUri(s.art, { w: 320, h: 240 }), width: 320, height: 240, tags: s.tags, path: null, parent: null,
+        preview: svgUri(s.art, { w: 320, h: 240, still: s.kind === 'image' }), width: 320, height: 240, tags: s.tags, path: null, parent: null,
+        kind: s.kind ?? 'gif',
       };
       this.gifs_.set(g.id, g);
       this.arts.set(g.id, s.art);
@@ -134,6 +145,7 @@ export class MockBridge implements Bridge {
       this.record(kind, gif, query, via, reason, {}, now - ago * day);
     }
     this.favs.add('a3');
+    this.addedAt.set('a3', now - 1.2 * day);
   }
 
   private record(kind: string, gif: string | null, query: string | null, via: string | null, reason: string, detail: unknown = {}, ts = Date.now()) {
@@ -236,7 +248,7 @@ export class MockBridge implements Bridge {
       this.record('copy', id, null, o.via ?? null, reason, { tool: 'mock' });
       this.clipboard = id;
     }
-    return this.tick({ gif: g, path: `/mock/cache/${id}.gif`, copied: o.copy, note: null });
+    return this.tick({ gif: g, path: `/mock/cache/${id}.${g.kind === 'image' ? 'png' : 'gif'}`, copied: o.copy, note: null });
   }
 
   async skip(id: string, reason = 'not what I meant'): Promise<void> {
@@ -247,14 +259,103 @@ export class MockBridge implements Bridge {
 
   async favorite(id: string, on: boolean, reason?: string): Promise<void> {
     this.known(id);
-    if (on) this.favs.add(id);
-    else this.favs.delete(id);
+    if (on) {
+      this.favs.add(id);
+      this.addedAt.set(id, Date.now());
+    } else {
+      this.favs.delete(id);
+    }
     this.record(on ? 'favorite' : 'unfavorite', id, null, null, reason ?? (on ? 'kept for later' : 'no longer needed'));
     return this.tick(undefined);
   }
 
   async favorites(): Promise<Gif[]> {
     return this.tick([...this.favs].map((id) => this.known(id)));
+  }
+
+  async library(find?: string): Promise<LibraryItem[]> {
+    const words = (find ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+    const items: LibraryItem[] = [];
+    for (const g of this.gifs_.values()) {
+      const cols = this.collections_.filter((c) => this.collectionItems.get(c.id)?.has(g.id)).map((c) => c.id);
+      const fav = this.favs.has(g.id);
+      const made = g.source === 'edit' || g.source === 'meme' || g.source === 'generated';
+      if (!fav && !made && !cols.length) continue;
+      if (words.length) {
+        const colNames = cols.map((id) => this.collections_.find((c) => c.id === id)?.name ?? '').join(' ');
+        const hay = `${g.title} ${g.source} ${g.tags.join(' ')} ${colNames}`.toLowerCase();
+        if (!words.every((w) => hay.includes(w))) continue;
+      }
+      items.push({ ...g, favorite: fav, collections: cols, added_at: this.addedAt.get(g.id) ?? 0 });
+    }
+    return this.tick(items.sort((a, b) => b.added_at - a.added_at));
+  }
+
+  async collections(): Promise<Collection[]> {
+    return this.tick(this.collections_.map((c) => ({ ...c, count: this.collectionItems.get(c.id)?.size ?? 0 })));
+  }
+
+  async createCollection(name: string, reason?: string): Promise<Collection> {
+    const clean = name.trim();
+    if (!clean) throw new Error('a collection needs a name');
+    const existing = this.collections_.find((c) => c.name.toLowerCase() === clean.toLowerCase());
+    if (existing) return this.tick({ ...existing, count: this.collectionItems.get(existing.id)?.size ?? 0 });
+    const c: Collection = { id: `col-${this.collections_.length + 1}`, name: clean, created_at: Date.now(), count: 0 };
+    this.collections_.push(c);
+    this.collectionItems.set(c.id, new Set());
+    this.record('collection-new', null, null, null, reason ?? `created collection "${clean}"`, { collection: c.id });
+    return this.tick(c);
+  }
+
+  async renameCollection(id: string, name: string, reason?: string): Promise<Collection> {
+    const c = this.collections_.find((x) => x.id === id);
+    if (!c) throw new Error(`no collection ${id}`);
+    const clean = name.trim();
+    if (!clean) throw new Error('a collection needs a name');
+    c.name = clean;
+    this.record('collection-rename', null, null, null, reason ?? `renamed collection to "${clean}"`, { collection: id });
+    return this.tick({ ...c, count: this.collectionItems.get(id)?.size ?? 0 });
+  }
+
+  async deleteCollection(id: string, reason?: string): Promise<void> {
+    this.collections_ = this.collections_.filter((c) => c.id !== id);
+    this.collectionItems.delete(id);
+    this.record('collection-delete', null, null, null, reason ?? `deleted collection ${id}`, { collection: id });
+    return this.tick(undefined);
+  }
+
+  async setCollectionItem(collectionId: string, gifId: string, on: boolean, reason?: string): Promise<void> {
+    this.known(gifId);
+    if (!this.collections_.some((c) => c.id === collectionId)) throw new Error(`no collection ${collectionId}`);
+    const set = this.collectionItems.get(collectionId)!;
+    if (on) {
+      set.add(gifId);
+      this.addedAt.set(gifId, Date.now());
+    } else {
+      set.delete(gifId);
+    }
+    this.record(on ? 'collection-add' : 'collection-remove', gifId, null, null, reason ?? (on ? 'filed into a collection' : 'removed from a collection'), { collection: collectionId });
+    return this.tick(undefined);
+  }
+
+  async exportItem(id: string, reason?: string): Promise<Made> {
+    const g = this.known(id);
+    const slug = (g.title || 'memebox').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'memebox';
+    const path = `/mock/Downloads/${slug}.${g.kind === 'image' ? 'png' : 'gif'}`;
+    this.exported.push({ id, path });
+    this.record('export', id, null, null, reason ?? 'exported a copy', { to: path });
+    return this.tick({ gif: { ...g }, path, copied: false, note: null });
+  }
+
+  async ignoredNotices(): Promise<string[]> {
+    return this.tick([...this.ignored]);
+  }
+
+  async ignoreNotice(id: string, on: boolean, reason?: string): Promise<string[]> {
+    if (on) this.ignored.add(id);
+    else this.ignored.delete(id);
+    this.record(on ? 'notice-ignore' : 'notice-restore', null, id, null, reason ?? (on ? 'dismissed forever' : 'showed a dismissed notice again'), { notice: id });
+    return this.tick([...this.ignored]);
   }
 
   async ideas(query: string): Promise<Variant[]> {
@@ -278,15 +379,32 @@ export class MockBridge implements Bridge {
     const art = this.arts.get(gifId) ?? artFor(gifId);
     const src = this.known(gifId);
     let top: string | undefined, bottom: string | undefined, speed = 1, reverse = false, boomerang = false, w = src.width;
+    let rotate = 0, flipH = false, flipV = false, brightness = 1, contrast = 1, saturation = 1;
     for (const o of ops) {
       if (o.op === 'caption') { top = o.top ?? top; bottom = o.bottom ?? bottom; }
       else if (o.op === 'speed') speed *= o.factor;
       else if (o.op === 'reverse') reverse = !reverse;
       else if (o.op === 'boomerang') boomerang = true;
       else if (o.op === 'width') w = o.px;
+      else if (o.op === 'rotate') rotate = (rotate + o.degrees + 360) % 360;
+      else if (o.op === 'flip') { if (o.horizontal) flipH = !flipH; if (o.vertical) flipV = !flipV; }
+      else if (o.op === 'adjust') {
+        brightness *= o.brightness ?? 1;
+        contrast *= o.contrast ?? 1;
+        saturation *= o.saturation ?? 1;
+      } else if (o.op === 'trim') {
+        const span = Math.max(0.05, (o.end ?? 1) - (o.start ?? 0));
+        speed *= 1 / span;
+      }
     }
     const h = Math.round((src.height * w) / src.width);
-    return { uri: svgUri(art, { w, h, top, bottom, speed, reverse, boomerang }), w, h };
+    const outW = rotate === 90 || rotate === 270 ? h : w;
+    const outH = rotate === 90 || rotate === 270 ? w : h;
+    return {
+      uri: svgUri(art, { w: outW, h: outH, top, bottom, speed, reverse, boomerang, rotate, flipH, flipV, brightness, contrast, saturation, still: src.kind === 'image' }),
+      w: outW,
+      h: outH,
+    };
   }
 
   async preview(gif: string, ops: Op[]): Promise<PreviewOut> {
@@ -296,9 +414,13 @@ export class MockBridge implements Bridge {
 
   private add(parent: Gif | null, source: string, title: string, uri: string, w: number, h: number, art: Art): Gif {
     const id = `${source}-${this.nextMade++}`;
-    const g: Gif = { id, source, title, url: `${source}://${id}`, preview: uri, width: w, height: h, tags: parent?.tags ?? [], path: null, parent: parent?.id ?? null };
+    const g: Gif = {
+      id, source, title, url: `${source}://${id}`, preview: uri, width: w, height: h, tags: parent?.tags ?? [],
+      path: null, parent: parent?.id ?? null, kind: parent?.kind ?? 'gif',
+    };
     this.gifs_.set(id, g);
     this.arts.set(id, art);
+    this.addedAt.set(id, Date.now());
     return g;
   }
 
@@ -310,7 +432,7 @@ export class MockBridge implements Bridge {
     // An edited copy keeps the look of its parent; the stored art lets it be edited again.
     this.record('edit', g.id, null, null, o.reason ?? 'edited', { parent: gif, ops });
     if (o.copy) { this.record('copy', g.id, null, null, o.reason ?? 'edited', { tool: 'mock' }); this.clipboard = g.id; }
-    return this.tick({ gif: g, path: `/mock/cache/${g.id}.gif`, copied: o.copy, note: null });
+    return this.tick({ gif: g, path: `/mock/cache/${g.id}.${g.kind === 'image' ? 'png' : 'gif'}`, copied: o.copy, note: null });
   }
 
   async templates(): Promise<Template[]> {
@@ -400,6 +522,7 @@ export class MockBridge implements Bridge {
   async doctor(): Promise<Check[]> {
     const ready = (name: string) => !!this.env[name];
     return this.tick<Check[]>([
+      { level: 'ok', what: 'provider openverse', msg: 'ready, free' },
       ready('GIPHY_API_KEY')
         ? { level: 'ok', what: 'provider giphy', msg: 'ready, free' }
         : { level: 'warn', what: 'provider giphy', msg: 'skipped: needs GIPHY_API_KEY (set the variable to enable)' },
@@ -430,6 +553,7 @@ export class MockBridge implements Bridge {
       data: '~/.local/share/gifbox',
       folders: ['providers.d', 'ai.d', 'generators.d', 'templates.d'].map((name) => ({ name, path: `${config}/${name}` })),
       providers: [
+        { id: 'openverse', name: 'Openverse pictures', free: true, enabled: true },
         { id: 'giphy', name: 'Giphy', free: true, enabled: true },
         { id: 'local', name: 'My folder', free: true, enabled: true },
         { id: 'tenor', name: 'Tenor', free: true, enabled: true },

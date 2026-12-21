@@ -207,12 +207,16 @@ pub fn get_u32(v: &Value, path: &str) -> Option<u32> {
         .map(|f| f as u32)
 }
 
-/// A list of words: an array of strings, or one string split on commas and spaces.
+/// A list of words: an array of strings, an array of objects with `name`, or one string split on commas and spaces.
 pub fn get_list(v: &Value, path: &str) -> Vec<String> {
     match get(v, path) {
         Some(Value::Array(a)) => a
             .iter()
-            .filter_map(|x| x.as_str().map(str::to_string))
+            .filter_map(|x| match x {
+                Value::String(s) => Some(s.clone()),
+                Value::Object(o) => o.get("name").and_then(|n| n.as_str()).map(str::to_string),
+                _ => None,
+            })
             .collect(),
         Some(Value::String(s)) => s
             .split([',', ' ', '-'])
