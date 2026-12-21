@@ -18,11 +18,11 @@ type KindFilter = 'all' | 'gif' | 'image';
           [value]="hub.query()" (input)="hub.typed(box.value)" (keydown)="inputKeys($event)" />
         @if (hub.busy()) { <span class="spin" aria-label="Searching"></span> }
       </div>
-      <div class="row">
-        <button type="button" class="btn" (click)="hub.surprise()"><gb-icon name="shuffle" /> Surprise me</button>
-        <button type="button" class="btn" (click)="hub.fresh()"><gb-icon name="bolt" /> Fresh</button>
-        <button type="button" class="btn" (click)="hub.go('library')"><gb-icon name="library" /> Library</button>
-        <button type="button" class="btn" [disabled]="!hub.shown()" (click)="hub.loadIdeas()"><gb-icon name="bulb" /> Other ideas</button>
+      <div class="quick">
+        <button type="button" class="quick-btn" (click)="hub.surprise()"><gb-icon name="shuffle" /> Surprise me</button>
+        <button type="button" class="quick-btn" (click)="hub.fresh()"><gb-icon name="bolt" /> Fresh</button>
+        <button type="button" class="quick-btn" (click)="hub.go('library')"><gb-icon name="library" /> Library</button>
+        <button type="button" class="quick-btn" [disabled]="!hub.shown()" (click)="hub.loadIdeas()"><gb-icon name="bulb" /> Other ideas</button>
       </div>
     </header>
 
@@ -38,22 +38,6 @@ type KindFilter = 'all' | 'gif' | 'image';
     @if (hub.error(); as e) { <p class="err" role="alert">{{ e }}</p> }
 
     @if (hub.out(); as out) {
-      @if (out.skipped.length && !hub.isIgnored('skipped')) {
-        <div class="skipped" data-testid="skipped">
-          <gb-icon name="alert" />
-          <span>
-            Not searched:
-            @for (s of out.skipped; track s.provider) {
-              <b>{{ s.provider }}</b> ({{ s.reason }})@if ($last) {.} @else {, }
-            }
-            Everything else was searched.
-          </span>
-          <button type="button" class="link" (click)="hub.go('settings')" data-testid="skipped-setup">Open Settings</button>
-          <button type="button" class="btn subtle small" (click)="hub.dismissNotice('skipped')" data-testid="dismiss-skipped">
-            Hide forever
-          </button>
-        </div>
-      }
       @if (out.hits.length) {
         <div class="result-bar">
           <div class="seg filter" role="tablist" aria-label="Result type">
@@ -67,9 +51,14 @@ type KindFilter = 'all' | 'gif' | 'image';
               Pictures {{ imageCount() }}
             </button>
           </div>
-          <span class="muted result-count">{{ filtered().length }} shown</span>
+          <div class="result-end">
+            <span class="muted result-count">{{ filtered().length }} shown</span>
+            <button type="button" class="btn primary small" data-testid="copy-selected" [disabled]="!filtered().length" (click)="copySelected()">
+              <gb-icon name="copy" /> Copy selected
+            </button>
+          </div>
         </div>
-        <section class="grid" data-testid="results">
+        <section class="grid" [class.sparse]="filtered().length <= 3" [class.single]="filtered().length === 1" data-testid="results">
           @for (row of filtered(); track row.h.id) {
             <gb-card [gif]="row.h" [index]="row.i" [selected]="row.i === hub.sel()" [fav]="hub.favs().has(row.h.id)"
               (use)="hub.copy(row.h, row.i)" (favourite)="hub.toggleFav(row.h)" (edit)="hub.edit(row.h)" (skip)="hub.skip(row.h)" />
@@ -90,64 +79,82 @@ type KindFilter = 'all' | 'gif' | 'image';
           </div>
         </div>
       }
-    } @else {
-      <div class="hello" data-testid="hello">
-        <p class="eyebrow">Your personal meme box</p>
-        <h1>What should it say?</h1>
-        <p>Search GIFs and pictures, press <kbd>Enter</kbd> and the best match is on your clipboard. <kbd>Alt</kbd>+<kbd>1</kbd> to <kbd>9</kbd> picks another; <kbd>Esc</kbd> hides this window. Press <kbd>⌘K</kbd> to jump anywhere.</p>
-        @if (recent().length) {
-          <div class="recent" data-testid="recent">
-            <span class="muted">Recent</span>
-            @for (q of recent(); track q) {
-              <button type="button" class="chip" (click)="pickRecent(q)">{{ q }}</button>
+      @if (out.skipped.length && !hub.isIgnored('skipped')) {
+        <div class="skipped" data-testid="skipped">
+          <gb-icon name="alert" />
+          <span>
+            @for (s of out.skipped; track s.provider) {
+              {{ s.provider }} results are off — add its key in Settings ({{ keyName(s.reason) }}).
             }
-          </div>
-        }
-      </div>
-
-      @if (hub.pendingChecks().length && !hub.isIgnored('setup')) {
-        <section class="setup-banner" data-testid="setup-banner">
-          <span class="banner-icon"><gb-icon name="alert" /></span>
-          <div>
-            <b>{{ hub.pendingChecks().length }} things to finish setup</b>
-            <p>Add keys for sources and AI, choose your local GIF folder, or check what is installed. No config files needed. Pictures from Openverse work right away.</p>
-          </div>
-          <div class="banner-actions">
-            <button type="button" class="btn primary" (click)="hub.go('settings')">Open setup</button>
-            <button type="button" class="btn subtle" (click)="hub.dismissNotice('setup')" data-testid="dismiss-setup">
-              Hide forever
-            </button>
-          </div>
-        </section>
+          </span>
+          <button type="button" class="link" (click)="hub.go('settings')" data-testid="skipped-setup">Settings</button>
+          <button type="button" class="btn subtle small" (click)="hub.dismissNotice('skipped')" data-testid="dismiss-skipped">
+            Hide forever
+          </button>
+        </div>
       }
+    } @else {
+      <div class="landing" data-testid="hello">
+        <section class="hero">
+          <p class="kicker">Personal meme desk</p>
+          <h1>What should it <em>say?</em></h1>
+          <p class="hero-copy">Search GIFs and pictures, press <kbd>Enter</kbd> and the best match is on your clipboard. <kbd>Alt</kbd>+<kbd>1</kbd> to <kbd>9</kbd> picks another; <kbd>Esc</kbd> hides this window. Press <kbd>Cmd</kbd>+<kbd>K</kbd> to jump anywhere.</p>
+          @if (recent().length) {
+            <div class="recent" data-testid="recent">
+              <span class="muted">Recent</span>
+              @for (q of recent(); track q) {
+                <button type="button" class="chip" (click)="pickRecent(q)">{{ q }}</button>
+              }
+            </div>
+          }
+        </section>
 
-      <section class="launchpad" aria-label="Things to do next">
-        <button type="button" class="launch" data-testid="launch-library" (click)="hub.go('library')">
-          <span class="launch-icon"><gb-icon name="library" /></span>
-          <b>Your library</b>
-          <small>Saved favourites, things you made, collections and export.</small>
-        </button>
-        <button type="button" class="launch" data-testid="launch-remix" (click)="hub.go('remix')">
-          <span class="launch-icon"><gb-icon name="remix" /></span>
-          <b>Remix from your stuff</b>
-          <small>Pick something saved, add a twist and make a new meme.</small>
-        </button>
-        <button type="button" class="launch" data-testid="launch-editor" (click)="hub.go('editor')">
-          <span class="launch-icon"><gb-icon name="editor" /></span>
-          <b>Edit or meme</b>
-          <small>Captions, rotate, flip, colour, trim, speed or a ready template.</small>
-        </button>
-        <button type="button" class="launch" data-testid="launch-generate" (click)="hub.go('generate')">
-          <span class="launch-icon"><gb-icon name="generate" /></span>
-          <b>Generate a new one</b>
-          <small>Describe something that does not exist yet and make it.</small>
-        </button>
-        <button type="button" class="launch" data-testid="launch-settings" (click)="hub.go('settings')">
-          <span class="launch-icon"><gb-icon name="settings" /></span>
-          <b>Set up memebox</b>
-          <small>{{ hub.pendingChecks().length ? hub.pendingChecks().length + ' checks need attention.' : 'Everything is ready. Review keys and sources.' }}</small>
-        </button>
-      </section>
+        <aside class="landing-side">
+          @if (hub.pendingChecks().length && !hub.isIgnored('setup')) {
+            <section class="setup-banner" data-testid="setup-banner">
+              <span class="banner-icon"><gb-icon name="alert" /></span>
+              <div>
+                <b>{{ hub.pendingChecks().length }} things to finish setup</b>
+                <p>Add keys for sources and AI, choose your local GIF folder, or check what is installed. No config files needed. Pictures from Openverse work right away.</p>
+              </div>
+              <div class="banner-actions">
+                <button type="button" class="btn primary" (click)="hub.go('settings')">Open setup</button>
+                <button type="button" class="btn subtle" (click)="hub.dismissNotice('setup')" data-testid="dismiss-setup">
+                  Hide forever
+                </button>
+              </div>
+            </section>
+          }
+
+          <section class="launchpad" aria-label="Things to do next">
+            <button type="button" class="launch" data-testid="launch-library" (click)="hub.go('library')">
+              <span class="launch-icon"><gb-icon name="library" /></span>
+              <b>Your library</b>
+              <small>Saved favourites, things you made, collections and export.</small>
+            </button>
+            <button type="button" class="launch" data-testid="launch-remix" (click)="hub.go('remix')">
+              <span class="launch-icon"><gb-icon name="remix" /></span>
+              <b>Remix from your stuff</b>
+              <small>Pick something saved, add a twist and make a new meme.</small>
+            </button>
+            <button type="button" class="launch" data-testid="launch-editor" (click)="hub.go('editor')">
+              <span class="launch-icon"><gb-icon name="editor" /></span>
+              <b>Edit or meme</b>
+              <small>Captions, rotate, flip, colour, trim, speed or a ready template.</small>
+            </button>
+            <button type="button" class="launch" data-testid="launch-generate" (click)="hub.go('generate')">
+              <span class="launch-icon"><gb-icon name="generate" /></span>
+              <b>Generate a new one</b>
+              <small>Describe something that does not exist yet and make it.</small>
+            </button>
+            <button type="button" class="launch" data-testid="launch-settings" (click)="hub.go('settings')">
+              <span class="launch-icon"><gb-icon name="settings" /></span>
+              <b>Set up memebox</b>
+              <small>{{ hub.pendingChecks().length ? hub.pendingChecks().length + ' checks need attention.' : 'Everything is ready. Review keys and sources.' }}</small>
+            </button>
+          </section>
+        </aside>
+      </div>
     }
   `,
 })
@@ -190,6 +197,20 @@ export class Search {
   protected pickRecent(q: string) {
     this.hub.query.set(q);
     void this.hub.search(q);
+  }
+
+  protected keyName(reason: string): string {
+    return reason.replace(/^needs\s+/i, '');
+  }
+
+  private readonly copyTarget = computed(() => {
+    const rows = this.filtered();
+    return rows.find((row) => row.i === this.hub.sel()) ?? rows[0];
+  });
+
+  protected copySelected() {
+    const row = this.copyTarget();
+    if (row) void this.hub.copy(row.h, row.i);
   }
 
   private pickAt(i: number) {

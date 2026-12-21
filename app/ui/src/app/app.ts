@@ -65,7 +65,7 @@ interface Command {
           </div>
         }
         <button type="button" class="jump-btn" (click)="openPalette()" data-testid="palette-open" aria-label="Open command palette">
-          <gb-icon name="search" /> <span>Jump to</span> <kbd>⌘K</kbd>
+          <gb-icon name="search" /> <span>Jump to</span> <kbd>Cmd K</kbd>
         </button>
       </div>
     </header>
@@ -81,9 +81,6 @@ interface Command {
         @case ('settings') { <gb-settings /> }
       }
     </main>
-    @if (hub.bridge.kind === 'mock') {
-      <p class="demo" data-testid="demo-note">Demo data in this browser preview. Open the desktop app for your own files and keys.</p>
-    }
     @if (hub.toast(); as t) {
       <div class="toast" [class.note]="t.tone === 'note'" data-testid="copied" role="status" aria-live="polite">
         <gb-icon name="check" /> {{ t.text }}

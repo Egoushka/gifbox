@@ -10,5 +10,7 @@
   an Openverse source and type filters. Copying keeps the window open. Editor adds rotate, flip, brightness, contrast,
   saturation, trim and still-picture PNG output. Library stores favourites, made items, collections and exports.
   Dismissed setup and skipped-source notices persist across restarts and restore from Settings.
+- Desktop app: darkroom visual system: ink canvas, bone serif display type and one vermillion signal, with flat
+  hairline rules, an asymmetric search desk, unboxed contact-sheet results and plain-text masthead navigation.
 - Desktop app: Tauri 2 shell with an Angular UI; history can be searched, reused and undone. macOS hides on close and
   reopens from the dock; every push to `main` publishes universal macOS and Windows installers to a rolling release.
