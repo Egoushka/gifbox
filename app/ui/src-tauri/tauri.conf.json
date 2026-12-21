@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "identifier": "dev.gifbox.app",
   "build": {
-    "frontendDist": "../ui/dist/gifbox-ui/browser",
+    "frontendDist": "../dist/gifbox-ui/browser",
     "devUrl": "http://localhost:4200",
     "beforeDevCommand": "npm run start",
     "beforeBuildCommand": "npm run build"
