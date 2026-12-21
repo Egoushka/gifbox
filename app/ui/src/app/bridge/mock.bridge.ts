@@ -1,7 +1,7 @@
 import { Bridge } from './bridge';
 import { Art, svgUri } from './mock-art';
 import {
-  Check, Defs, Gif, GifEvent, Hit, LabRow, LedgerRow, Made, Op, PreviewOut, Profile, SearchOut, SearchParams,
+  Check, Defs, EnvEntry, Gif, GifEvent, Hit, LabRow, LedgerRow, Made, Op, PreviewOut, Profile, SearchOut, SearchParams,
   Template, Variant,
 } from './types';
 
@@ -89,6 +89,9 @@ export class MockBridge implements Bridge {
   private nextMade = 1;
   /** What the pretend clipboard holds, for tests. */
   clipboard: string | null = null;
+  private env: Record<string, boolean> = {
+    GIPHY_API_KEY: false, TENOR_API_KEY: false, OPENAI_API_KEY: false, ANTHROPIC_API_KEY: false, GIFBOX_FOLDER: false,
+  };
   private latency: number;
 
   constructor(o: MockOptions = {}) {
@@ -422,7 +425,15 @@ export class MockBridge implements Bridge {
         { id: 'openai-images', free: false, enabled: true, cost_per_call: 0.04 },
       ],
       templates: TEMPLATES,
+      env: { ...this.env },
     });
+  }
+
+  async saveEnv(entries: EnvEntry[]): Promise<void> {
+    for (const e of entries) {
+      if (e.name in this.env && e.value.trim()) this.env[e.name] = true;
+    }
+    return this.tick(undefined);
   }
 
   src(g: Gif): string {

@@ -3,6 +3,7 @@
 //! `${NAME}` reads an environment variable, `${NAME:-fallback}` falls back when unset.
 //! `{var}` reads a call variable (`query`, `limit`, `prompt`, `job`). Unknown `{words}` stay literal so JSON bodies survive.
 
+use crate::env::Env;
 use crate::error::{Error, Result};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -25,7 +26,7 @@ pub struct Rendered {
     pub secrets: Vec<String>,
 }
 
-pub fn render(s: &str, vars: &Vars, mode: Mode) -> Result<Rendered> {
+pub fn render(s: &str, vars: &Vars, env: &Env, mode: Mode) -> Result<Rendered> {
     let mut out = String::with_capacity(s.len());
     let mut secrets = Vec::new();
     let b = s.as_bytes();
@@ -39,12 +40,12 @@ pub fn render(s: &str, vars: &Vars, mode: Mode) -> Result<Rendered> {
                     None => (inner, None),
                 };
                 if is_ident(name, true) {
-                    let val = match std::env::var(name) {
-                        Ok(v) if !v.is_empty() => {
+                    let val = match env.get(name) {
+                        Some(v) => {
                             secrets.push(v.clone());
                             v
                         }
-                        _ => match fallback {
+                        None => match fallback {
                             Some(f) => f.to_string(),
                             None => return Err(Error::MissingEnv(name.to_string())),
                         },
@@ -232,21 +233,52 @@ mod tests {
 
     #[test]
     fn url_mode_encodes_and_unknown_braces_stay() {
-        let r = render("https://x/s?q={query}&o={other}", &vars(), Mode::Url).unwrap();
+        let r = render(
+            "https://x/s?q={query}&o={other}",
+            &vars(),
+            &Env::default(),
+            Mode::Url,
+        )
+        .unwrap();
         assert_eq!(r.text, "https://x/s?q=face%20palm&o={other}");
     }
 
     #[test]
     fn json_mode_quotes_and_leaves_json_braces() {
-        let r = render(r#"{"p":{query},"n":1}"#, &vars(), Mode::Json).unwrap();
+        let r = render(
+            r#"{"p":{query},"n":1}"#,
+            &vars(),
+            &Env::default(),
+            Mode::Json,
+        )
+        .unwrap();
         assert_eq!(r.text, r#"{"p":"face palm","n":1}"#);
     }
 
     #[test]
+    fn json_mode_quotes_unquoted_env_placeholders() {
+        let r = render(
+            r#"{"model":${GIFBOX_TEST_MODEL:-haiku-5-5},"n":1}"#,
+            &vars(),
+            &Env::default(),
+            Mode::Json,
+        )
+        .unwrap();
+        assert_eq!(r.text, r#"{"model":"haiku-5-5","n":1}"#);
+        let parsed: Value = serde_json::from_str(&r.text).unwrap();
+        assert_eq!(parsed["model"], "haiku-5-5");
+    }
+
+    #[test]
     fn env_missing_names_the_variable_only() {
-        let e = render("k=${GIFBOX_TEST_DEFINITELY_UNSET}", &vars(), Mode::Raw)
-            .err()
-            .unwrap();
+        let e = render(
+            "k=${GIFBOX_TEST_DEFINITELY_UNSET}",
+            &vars(),
+            &Env::default(),
+            Mode::Raw,
+        )
+        .err()
+        .unwrap();
         assert!(matches!(e, Error::MissingEnv(ref n) if n == "GIFBOX_TEST_DEFINITELY_UNSET"));
     }
 
@@ -255,6 +287,7 @@ mod tests {
         let r = render(
             "${GIFBOX_TEST_UNSET2:-https://fallback}",
             &vars(),
+            &Env::default(),
             Mode::Raw,
         )
         .unwrap();

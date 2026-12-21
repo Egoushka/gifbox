@@ -73,6 +73,22 @@ describe('App', () => {
     expect(rows[0].textContent).toContain('party time');
   });
 
+  it('saves keys from Settings without showing them again', async () => {
+    const { bridge, el, settle } = await mount();
+    el.querySelector<HTMLButtonElement>('[data-testid=nav-settings]')!.click();
+    await settle();
+    const input = el.querySelector<HTMLInputElement>('[data-testid=env-GIPHY_API_KEY]')!;
+    expect(input.type).toBe('password');
+    input.value = 'test-key-123';
+    input.dispatchEvent(new Event('input'));
+    await settle();
+    el.querySelector<HTMLButtonElement>('[data-testid=env-save]')!.click();
+    await settle();
+    expect(el.querySelector('[data-testid=env-saved]')?.textContent).toContain('Saved');
+    expect((await bridge.defs()).env['GIPHY_API_KEY']).toBe(true);
+    expect((el.querySelector<HTMLInputElement>('[data-testid=env-GIPHY_API_KEY]')!).value).toBe('');
+  });
+
   it('uses a GIF again from history and undoes the last step', async () => {
     const { bridge, el, settle } = await mount();
     el.querySelector<HTMLButtonElement>('[data-testid=nav-history]')!.click();

@@ -1,6 +1,7 @@
 //! One HTTP shape for providers, AI helpers and generators.
 
 use crate::defs::HttpSpec;
+use crate::env::Env;
 use crate::error::{Error, Result};
 use crate::tmpl::{self, Mode, Vars};
 use serde_json::Value;
@@ -21,14 +22,14 @@ fn host(url: &str) -> &str {
         .unwrap_or("")
 }
 
-fn build_url(spec: &HttpSpec, vars: &Vars, secrets: &mut Vec<String>) -> Result<String> {
-    let r = tmpl::render(&spec.url, vars, Mode::Url)?;
+fn build_url(spec: &HttpSpec, vars: &Vars, env: &Env, secrets: &mut Vec<String>) -> Result<String> {
+    let r = tmpl::render(&spec.url, vars, env, Mode::Url)?;
     secrets.extend(r.secrets);
     let mut url = r.text;
     if !spec.query.is_empty() {
         let mut parts = Vec::new();
         for (k, v) in &spec.query {
-            let r = tmpl::render(v, vars, Mode::Url)?;
+            let r = tmpl::render(v, vars, env, Mode::Url)?;
             secrets.extend(r.secrets);
             parts.push(format!("{}={}", tmpl::percent_encode(k), r.text));
         }
@@ -49,28 +50,33 @@ impl Response {
     }
 }
 
-pub fn call(spec: &HttpSpec, vars: &Vars) -> Result<Response> {
+pub fn call(spec: &HttpSpec, vars: &Vars, env: &Env) -> Result<Response> {
     let mut secrets = Vec::new();
-    let r = call_inner(spec, vars, &mut secrets);
+    let r = call_inner(spec, vars, env, &mut secrets);
     r.map_err(|e| match e {
         Error::Http(m) => Error::Http(tmpl::redact(&m, &secrets)),
         other => other,
     })
 }
 
-fn call_inner(spec: &HttpSpec, vars: &Vars, secrets: &mut Vec<String>) -> Result<Response> {
-    let url = build_url(spec, vars, secrets)?;
+fn call_inner(
+    spec: &HttpSpec,
+    vars: &Vars,
+    env: &Env,
+    secrets: &mut Vec<String>,
+) -> Result<Response> {
+    let url = build_url(spec, vars, env, secrets)?;
     let h = host(&url).to_string();
     let method = spec.method.to_uppercase();
     let mut headers = Vec::new();
     for (k, v) in &spec.headers {
-        let r = tmpl::render(v, vars, Mode::Raw)?;
+        let r = tmpl::render(v, vars, env, Mode::Raw)?;
         secrets.extend(r.secrets);
         headers.push((k.clone(), r.text));
     }
     let body = match &spec.body {
         Some(b) => {
-            let r = tmpl::render(b, vars, Mode::Json)?;
+            let r = tmpl::render(b, vars, env, Mode::Json)?;
             secrets.extend(r.secrets);
             if !headers
                 .iter()

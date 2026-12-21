@@ -5,7 +5,7 @@ cost_per_call = 0.04
 [submit]
 method = "POST"
 url = "https://api.openai.com/v1/images/generations"
-body = '{"model":"${GIFBOX_IMAGE_MODEL:-gpt-image-1}","prompt":{prompt},"size":"1024x1024","n":1}'
+body = '{"model":${GIFBOX_IMAGE_MODEL:-gpt-image-2},"prompt":{prompt},"size":"1024x1024","n":1}'
 [submit.headers]
 Authorization = "Bearer ${OPENAI_API_KEY}"
 Content-Type = "application/json"

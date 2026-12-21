@@ -44,6 +44,12 @@ gifbox history --find facepalm  # find a past step; use it again with `pick`, or
 `doctor` exits 1 when a definition file is malformed and names the file and the field. A source without its variable is
 skipped, and `doctor` prints the variable's name, never its value.
 
+On macOS and Windows, apps launched from Finder or Start inherit no shell variables. Put `NAME=value` lines in an
+`env` file inside the config directory (`~/Library/Application Support/gifbox/env` on macOS, `%APPDATA%\gifbox\env` on
+Windows, `~/.config/gifbox/env` on Linux); set `GIFBOX_HOME` or use Settings in the app to write it. Existing process
+environment variables win over the file. Quotes around a value are optional, `#` starts a comment line, and an optional
+`export ` prefix is accepted.
+
 Video results convert to GIF when `ffmpeg` is on your PATH. The clipboard uses `osascript` on macOS, PowerShell on
 Windows, `wl-copy` or `xclip` on Linux; without one, `pick` still prints the cached file's path.
 

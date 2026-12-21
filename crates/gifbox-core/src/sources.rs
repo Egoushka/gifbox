@@ -1,6 +1,7 @@
 //! Running a provider definition: an HTTP search mapped through dotted paths, or a folder walk.
 
 use crate::defs::{Provider, ProviderKind, Search};
+use crate::env::Env;
 use crate::error::{msg, Result};
 use crate::store::Gif;
 use crate::tmpl::{self, Mode, Vars};
@@ -14,9 +15,15 @@ pub enum Which {
     Trending,
 }
 
-pub fn run(p: &Provider, which: Which, query: &str, limit: Option<u32>) -> Result<Vec<Gif>> {
+pub fn run(
+    p: &Provider,
+    which: Which,
+    query: &str,
+    limit: Option<u32>,
+    env: &Env,
+) -> Result<Vec<Gif>> {
     match p.kind {
-        ProviderKind::Folder => folder(p, which, query),
+        ProviderKind::Folder => folder(p, which, query, env),
         ProviderKind::Http => {
             let s = match which {
                 Which::Search => p.search.as_ref(),
@@ -38,7 +45,7 @@ pub fn run(p: &Provider, which: Which, query: &str, limit: Option<u32>) -> Resul
             if let Some(l) = limit.or(p.page_size) {
                 vars.insert("limit".into(), l.to_string());
             }
-            let resp = http::call(&s.http, &vars)?;
+            let resp = http::call(&s.http, &vars, env)?;
             map_results(&p.id, s, &resp.json()?)
         }
     }
@@ -99,8 +106,8 @@ pub fn map_results(source: &str, s: &Search, json: &Value) -> Result<Vec<Gif>> {
     Ok(out)
 }
 
-pub fn expand_path(p: &str) -> Result<PathBuf> {
-    let r = tmpl::render(p, &Vars::new(), Mode::Raw)?;
+pub fn expand_path(p: &str, env: &Env) -> Result<PathBuf> {
+    let r = tmpl::render(p, &Vars::new(), env, Mode::Raw)?;
     let t = r.text;
     if let Some(rest) = t.strip_prefix("~/") {
         if let Some(h) = dirs::home_dir() {
@@ -128,8 +135,8 @@ fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn folder(p: &Provider, which: Which, query: &str) -> Result<Vec<Gif>> {
-    let dir = expand_path(p.path.as_deref().unwrap_or(""))?;
+fn folder(p: &Provider, which: Which, query: &str, env: &Env) -> Result<Vec<Gif>> {
+    let dir = expand_path(p.path.as_deref().unwrap_or(""), env)?;
     if !dir.is_dir() {
         return Ok(vec![]);
     }

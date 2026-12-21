@@ -2,6 +2,7 @@
 
 use crate::defs::{missing_env, Ai, Defs, Generator, Issue, Provider, ProviderKind};
 use crate::edit::{self, Op};
+use crate::env::Env;
 use crate::error::{msg, Result};
 use crate::sources::{self, Which};
 use crate::store::{now_ms, Event, Gif, LabRow, LedgerRow, Store, Variant};
@@ -91,15 +92,16 @@ pub struct Check {
 pub struct Engine {
     pub dirs: Dirs,
     pub defs: Defs,
+    pub env: Env,
     pub issues: Vec<Issue>,
     pub store: Store,
 }
 
-fn ready_provider(p: &Provider) -> std::result::Result<(), String> {
+fn ready_provider(p: &Provider, env: &Env) -> std::result::Result<(), String> {
     if !p.enabled {
         return Err("disabled".into());
     }
-    let m = missing_env(&p.required_env());
+    let m = missing_env(&p.required_env(), env);
     if m.is_empty() {
         Ok(())
     } else {
@@ -110,11 +112,13 @@ fn ready_provider(p: &Provider) -> std::result::Result<(), String> {
 impl Engine {
     pub fn open(dirs: Dirs) -> Result<Engine> {
         std::fs::create_dir_all(dirs.cache())?;
+        let env = Env::load(&dirs.config.join("env"));
         let (defs, issues) = Defs::load(Some(&dirs.config));
         let store = Store::open(&dirs.db())?;
         Ok(Engine {
             dirs,
             defs,
+            env,
             issues,
             store,
         })
@@ -161,7 +165,7 @@ impl Engine {
         let mut skipped = Vec::new();
         let mut runnable = Vec::new();
         for p in self.ordered_providers() {
-            if let Err(why) = ready_provider(p) {
+            if let Err(why) = ready_provider(p, &self.env) {
                 if p.enabled {
                     skipped.push(Skipped {
                         provider: p.id.clone(),
@@ -176,9 +180,15 @@ impl Engine {
             runnable.push(p);
         }
         let results: Vec<(&Provider, Result<Vec<Gif>>)> = std::thread::scope(|s| {
+            let env = &self.env;
             let handles: Vec<_> = runnable
                 .iter()
-                .map(|p| (*p, s.spawn(move || sources::run(p, which, query, o.limit))))
+                .map(|p| {
+                    (
+                        *p,
+                        s.spawn(move || sources::run(p, which, query, o.limit, env)),
+                    )
+                })
                 .collect();
             handles
                 .into_iter()
@@ -415,12 +425,12 @@ impl Engine {
 
     // ---- ideas ---------------------------------------------------------------------------------------------------
 
-    fn ready_ai(&self) -> Option<&Ai> {
+    fn ready_ais(&self) -> Vec<&Ai> {
         let mut v: Vec<&Ai> = self
             .defs
             .ais
             .iter()
-            .filter(|a| a.enabled && missing_env(&a.http.required_env()).is_empty())
+            .filter(|a| a.enabled && missing_env(&a.http.required_env(), &self.env).is_empty())
             .collect();
         v.sort_by(|a, b| {
             a.cost_per_call
@@ -428,7 +438,7 @@ impl Engine {
                 .unwrap()
                 .then(a.id.cmp(&b.id))
         });
-        v.first().copied()
+        v
     }
 
     /// Change the idea. One variant per source plus one wildcard by default; AI first when a helper is ready.
@@ -438,21 +448,22 @@ impl Engine {
             self.defs
                 .providers
                 .iter()
-                .filter(|p| ready_provider(p).is_ok())
+                .filter(|p| ready_provider(p, &self.env).is_ok())
                 .count()
                 + 1
         });
         let mut found: Vec<(String, String)> = Vec::new();
-        if let Some(ai) = self.ready_ai() {
-            match generate::ask(ai, &crate::ideas::ai_prompt(query, &taste, n)) {
+        let prompt = crate::ideas::ai_prompt(query, &taste, n);
+        for ai in self.ready_ais() {
+            match generate::ask(ai, &prompt, &self.env) {
                 Ok(reply) => {
                     self.store
                         .ledger_add("ai-call", &ai.id, 1.0, ai.cost_per_call, "ideas")?;
-                    found.extend(
-                        crate::ideas::parse_lines(&reply, query, n)
-                            .into_iter()
-                            .map(|t| (t, format!("ai:{}", ai.id))),
-                    );
+                    let parsed = crate::ideas::parse_lines(&reply, query, n);
+                    if !parsed.is_empty() {
+                        found.extend(parsed.into_iter().map(|t| (t, format!("ai:{}", ai.id))));
+                        break;
+                    }
                 }
                 Err(e) => {
                     self.store.record(
@@ -460,7 +471,7 @@ impl Engine {
                         None,
                         Some(query),
                         None,
-                        "the AI helper failed, local ideas used instead",
+                        "the AI helper failed, trying the next helper or local ideas",
                         &json!({"ai": ai.id, "error": e.to_string()}),
                     )?;
                 }
@@ -616,26 +627,46 @@ impl Engine {
         let gen = self.pick_generator(generator)?;
         let mut prompt = prompt.to_string();
         if enhance {
-            if let Some(ai) = self.ready_ai() {
-                let taste = self.taste()?;
-                let (likes, _) = taste.top(6);
-                let l: Vec<_> = likes.iter().map(|x| x.0.as_str()).collect();
-                let ask = format!(
-                    "Rewrite this as one vivid image-generation prompt for a looping reaction GIF, under 40 words, no quotes. {}Idea: {prompt}",
-                    if l.is_empty() { String::new() } else { format!("Taste: {}. ", l.join(", ")) }
-                );
-                let better = generate::ask(ai, &ask)?;
-                self.store.ledger_add(
-                    "ai-call",
-                    &ai.id,
-                    1.0,
-                    ai.cost_per_call,
-                    "enhance prompt",
-                )?;
-                prompt = better.trim().trim_matches('"').to_string();
+            let taste = self.taste()?;
+            let (likes, _) = taste.top(6);
+            let l: Vec<_> = likes.iter().map(|x| x.0.as_str()).collect();
+            let ask = format!(
+                "Rewrite this as one vivid image-generation prompt for a looping reaction GIF, under 40 words, no quotes. {}Idea: {prompt}",
+                if l.is_empty() { String::new() } else { format!("Taste: {}. ", l.join(", ")) }
+            );
+            let mut last_error = None;
+            for ai in self.ready_ais() {
+                match generate::ask(ai, &ask, &self.env) {
+                    Ok(better) => {
+                        self.store.ledger_add(
+                            "ai-call",
+                            &ai.id,
+                            1.0,
+                            ai.cost_per_call,
+                            "enhance prompt",
+                        )?;
+                        prompt = better.trim().trim_matches('"').to_string();
+                        last_error = None;
+                        break;
+                    }
+                    Err(e) => {
+                        self.store.record(
+                            "ai-error",
+                            None,
+                            Some(&prompt),
+                            None,
+                            "the AI helper failed, trying the next helper",
+                            &json!({"ai": ai.id, "error": e.to_string()}),
+                        )?;
+                        last_error = Some(e);
+                    }
+                }
+            }
+            if let Some(e) = last_error {
+                return Err(e);
             }
         }
-        let bytes = generate::run(gen, &prompt)?;
+        let bytes = generate::run(gen, &prompt, &self.env)?;
         self.store
             .ledger_add("generation", &gen.id, 1.0, gen.cost_per_call, &prompt)?;
         let path = self.save_bytes(&bytes)?;
@@ -674,7 +705,7 @@ impl Engine {
             .defs
             .generators
             .iter()
-            .filter(|g| g.enabled && missing_env(&g.submit.required_env()).is_empty())
+            .filter(|g| g.enabled && missing_env(&g.submit.required_env(), &self.env).is_empty())
             .collect();
         v.sort_by(|a, b| {
             a.cost_per_call
@@ -750,6 +781,9 @@ impl Engine {
                 i.msg.clone(),
             );
         }
+        for i in self.env.issues() {
+            push(Level::Error, "env", i.clone());
+        }
         for p in &self.defs.providers {
             let what = format!("provider {}", p.id);
             let mut bad = false;
@@ -773,7 +807,11 @@ impl Engine {
                 }
             }
             if p.kind == ProviderKind::Folder {
-                match p.path.as_deref().map(sources::expand_path) {
+                match p
+                    .path
+                    .as_deref()
+                    .map(|p| sources::expand_path(p, &self.env))
+                {
                     Some(Ok(d)) if d.is_dir() => {}
                     Some(Ok(d)) => {
                         push(
@@ -795,7 +833,7 @@ impl Engine {
             }
             if !p.enabled {
                 push(Level::Ok, &what, "disabled".into());
-            } else if let Err(why) = ready_provider(p) {
+            } else if let Err(why) = ready_provider(p, &self.env) {
                 push(
                     Level::Warn,
                     &what,
@@ -824,7 +862,7 @@ impl Engine {
                 );
                 continue;
             }
-            let m = missing_env(&a.http.required_env());
+            let m = missing_env(&a.http.required_env(), &self.env);
             if m.is_empty() {
                 push(Level::Ok, &what, "ready".into())
             } else {
@@ -846,7 +884,7 @@ impl Engine {
                 );
                 continue;
             }
-            let m = missing_env(&g.submit.required_env());
+            let m = missing_env(&g.submit.required_env(), &self.env);
             if m.is_empty() {
                 push(Level::Ok, &what, "ready".into())
             } else {

@@ -1,6 +1,6 @@
 import { InjectionToken } from '@angular/core';
 import {
-  Check, Defs, Gif, GifEvent, LabRow, LedgerRow, Made, Op, PreviewOut, Profile, SearchOut, SearchParams,
+  Check, Defs, EnvEntry, Gif, GifEvent, LabRow, LedgerRow, Made, Op, PreviewOut, Profile, SearchOut, SearchParams,
   Template, Variant,
 } from './types';
 
@@ -34,6 +34,8 @@ export interface Bridge {
   spend(): Promise<LedgerRow[]>;
   doctor(): Promise<Check[]>;
   defs(): Promise<Defs>;
+  /** Merge non-empty edits into `<config>/env` (0600). Values are write-only. */
+  saveEnv(entries: EnvEntry[]): Promise<void>;
 
   /** Something an <img> can load for this GIF. */
   src(g: Gif): string;
