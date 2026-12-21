@@ -113,6 +113,22 @@ try {
   await page.waitForSelector('[data-testid=events] li');
   const kinds = await page.locator('[data-testid=events] .kind').allInnerTexts();
   check(kinds.includes('search') && kinds.includes('copy'), `history records what happened (${[...new Set(kinds)].join(', ')})`);
+
+  // History: find narrows it, Use again copies a past GIF, Undo records itself.
+  const allEvents = await page.locator('[data-testid=events] li').count();
+  await page.fill('[data-testid=history-find]', 'party time');
+  await page.waitForFunction((n) => document.querySelectorAll('[data-testid=events] li').length < n, allEvents);
+  check((await page.locator('[data-testid=events] li').count()) === 1, 'history find narrows to matching event');
+  await page.fill('[data-testid=history-find]', '');
+  await page.waitForFunction((n) => document.querySelectorAll('[data-testid=events] li').length >= n, allEvents);
+  await page.locator('[data-testid=reuse]').first().click();
+  await page.waitForSelector('[data-testid=copied]');
+  check(/Copied/.test(await page.locator('[data-testid=copied]').innerText()), 'history use again copies the GIF');
+  await page.click('[data-testid=undo]');
+  await page.waitForFunction(() => document.querySelector('[data-testid=events] .kind')?.textContent?.trim() === 'undo');
+  check(true, 'history undo shows its own event');
+  await shot('history');
+
   await page.click('[data-testid=nav-lab]');
   await page.waitForSelector('[data-testid=lab] .lab-row', { timeout: 3000 }).catch(() => {});
   check((await page.locator('[data-testid=lab] .lab-row').count()) >= 1, 'lab shows variant bars');

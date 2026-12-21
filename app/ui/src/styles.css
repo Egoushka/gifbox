@@ -53,8 +53,9 @@ button:disabled { opacity: 0.45; cursor: default; }
 .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border: 0; color: #1a1024; font-weight: 700; padding: 0.75rem 1.3rem; }
 .btn.primary:hover:not(:disabled) { filter: brightness(1.08); background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
 .link { background: none; border: 0; color: var(--accent); text-decoration: underline; padding: 0; }
-input[type='text'], textarea, select { font: inherit; width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; color: var(--text); padding: 0.65rem 0.85rem; transition: border-color var(--quick); }
-input[type='text']:focus, textarea:focus, select:focus { border-color: var(--accent-2); outline: none; }
+input[type='text'], input[type='search'], textarea, select { font: inherit; width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; color: var(--text); padding: 0.65rem 0.85rem; transition: border-color var(--quick); }
+input[type='text']:focus, input[type='search']:focus, textarea:focus, select:focus { border-color: var(--accent-2); outline: none; }
+.head input[type='search'] { width: 13rem; }
 select { width: auto; }
 textarea { resize: vertical; }
 label { display: grid; gap: 0.3rem; color: var(--muted); font-size: 0.95rem; }
@@ -121,6 +122,8 @@ input[type='checkbox'] { accent-color: var(--accent); width: 1.1rem; height: 1.1
 /* history */
 .log { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
 .log li { display: grid; grid-template-columns: 6.5rem 3.2rem 1fr auto; gap: 0.9rem; align-items: center; background: var(--panel); border-radius: 14px; padding: 0.55rem 0.9rem; }
+.log .end { display: flex; align-items: center; gap: 0.7rem; }
+.log .use { padding: 0.35rem 0.7rem; font-size: 0.85rem; }
 .log .th { width: 3.2rem; height: 2.4rem; object-fit: cover; border-radius: 8px; }
 .log li:not(:has(.th)) .what { grid-column: 2 / 4; }
 .what { display: flex; flex-direction: column; min-width: 0; }
@@ -131,6 +134,7 @@ input[type='checkbox'] { accent-color: var(--accent); width: 1.1rem; height: 1.1
 .k-skip { background: color-mix(in srgb, var(--bad) 22%, transparent); color: var(--bad); }
 .k-search, .k-ideas, .k-fresh { background: color-mix(in srgb, var(--accent-2) 24%, transparent); color: #c4b9ff; }
 .k-favorite, .k-edit, .k-meme, .k-generate { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--accent); }
+.k-undo { background: color-mix(in srgb, var(--warn) 22%, transparent); color: var(--warn); }
 
 /* taste, lab */
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }

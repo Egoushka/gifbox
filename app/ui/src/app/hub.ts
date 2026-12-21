@@ -180,6 +180,16 @@ export class Hub {
     }
   }
 
+  /** Pick and copy a GIF again from history. */
+  async reuse(g: Gif) {
+    this.error.set(null);
+    try {
+      this.announce(await this.bridge.pick(g.id, { copy: true, reason: 'used again from history' }));
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
   /** Copy a result (it is picked, fetched into the cache and put on the clipboard). */
   async copy(g: Gif, index: number) {
     this.error.set(null);

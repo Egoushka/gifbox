@@ -25,7 +25,9 @@ export interface Bridge {
   meme(template: string, o: { top?: string; bottom?: string; copy: boolean; reason?: string }): Promise<Made>;
   generate(prompt: string, o: { generator?: string; enhance: boolean; copy: boolean; reason?: string }): Promise<Made>;
 
-  history(kind?: string): Promise<GifEvent[]>;
+  history(kind?: string, find?: string): Promise<GifEvent[]>;
+  /** Drop the newest recorded step; `null` when there is nothing to undo. */
+  undo(reason?: string): Promise<GifEvent | null>;
   gifs(ids: string[]): Promise<Gif[]>;
   taste(): Promise<Profile>;
   lab(): Promise<LabRow[]>;
