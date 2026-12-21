@@ -61,6 +61,30 @@ describe('MockBridge', () => {
     await b.generate('a cat', { generator: 'openai-images', enhance: false, copy: true });
     expect((await b.spend()).reduce((a, r) => a + r.cost, 0)).toBeCloseTo(0.04);
   });
+
+  it('finds history by words across events and gifs', async () => {
+    const b = new MockBridge({ latency: 0 });
+    const hits = await b.history(undefined, 'party time');
+    expect(hits.length).toBe(1);
+    expect(hits[0].via).toBe('v-demo2');
+    const sleepy = await b.history(undefined, 'coffee');
+    expect(sleepy.some((e) => e.kind === 'skip')).toBe(true);
+  });
+
+  it('undoes the newest step and rolls favourites back', async () => {
+    const b = new MockBridge({ latency: 0, empty: true });
+    const hit = (await b.search('facepalm')).hits[0];
+    await b.favorite(hit.id, true, 'kept');
+    expect((await b.favorites()).map((g) => g.id)).toEqual([hit.id]);
+    const removed = await b.undo('changed my mind');
+    expect(removed?.kind).toBe('favorite');
+    expect(await b.favorites()).toEqual([]);
+    const ev = await b.history();
+    expect(ev[0].kind).toBe('undo');
+    expect(ev[0].reason).toBe('changed my mind');
+    expect(await b.undo('empty')).not.toBeNull(); // drops the search before it
+    expect(await b.undo('again')).toBeNull();
+  });
 });
 
 describe('chooseBridge', () => {

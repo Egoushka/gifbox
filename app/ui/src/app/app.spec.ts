@@ -57,4 +57,33 @@ describe('App', () => {
     await settle();
     expect(el.querySelectorAll('[data-testid=events] li').length).toBeGreaterThan(3);
   });
+
+  it('finds history by text', async () => {
+    const { el, settle } = await mount();
+    el.querySelector<HTMLButtonElement>('[data-testid=nav-history]')!.click();
+    await settle();
+    const all = el.querySelectorAll('[data-testid=events] li').length;
+    const input = el.querySelector<HTMLInputElement>('[data-testid=history-find]')!;
+    input.value = 'party time';
+    input.dispatchEvent(new Event('input'));
+    await settle();
+    const rows = el.querySelectorAll('[data-testid=events] li');
+    expect(rows.length).toBe(1);
+    expect(rows.length).toBeLessThan(all);
+    expect(rows[0].textContent).toContain('party time');
+  });
+
+  it('uses a GIF again from history and undoes the last step', async () => {
+    const { bridge, el, settle } = await mount();
+    el.querySelector<HTMLButtonElement>('[data-testid=nav-history]')!.click();
+    await settle();
+    el.querySelector<HTMLButtonElement>('[data-testid=reuse]')!.click();
+    await settle();
+    expect(bridge.clipboard).not.toBeNull();
+    expect(el.querySelector('[data-testid=copied]')?.textContent).toContain('Copied');
+    el.querySelector<HTMLButtonElement>('[data-testid=undo]')!.click();
+    await settle();
+    expect(el.querySelector('[data-testid=events] .kind')?.textContent).toContain('undo');
+    expect(el.querySelector('[data-testid=copied]')?.textContent).toContain('Undid');
+  });
 });
