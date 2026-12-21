@@ -65,7 +65,7 @@ interface Command {
           </div>
         }
         <button type="button" class="jump-btn" (click)="openPalette()" data-testid="palette-open" aria-label="Open command palette">
-          <gb-icon name="search" /> <span>Jump to</span> <kbd>⌘K</kbd>
+          <gb-icon name="search" /> <span>Jump to</span> <kbd>Cmd K</kbd>
         </button>
       </div>
     </header>

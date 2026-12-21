@@ -415,10 +415,9 @@ button.chip:hover { border-color: var(--bone); color: var(--bone); background: v
 .notice-prefs .btn { flex: none; }
 
 @media (max-width: 1080px) {
-  .chrome { grid-template-columns: auto 1fr; padding: 0.7rem 1rem 0; }
+  .chrome { grid-template-columns: auto 1fr; padding: 0.7rem 1.8rem 0; }
   .chrome-actions { justify-self: end; }
   .topnav { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; }
-  .topnav-btn { flex: 1 0 auto; }
 }
 @media (max-width: 860px) {
   .landing { grid-template-columns: 1fr; gap: 2rem; padding-top: 1rem; }
@@ -430,7 +429,7 @@ button.chip:hover { border-color: var(--bone); color: var(--bone); background: v
 }
 @media (max-width: 620px) {
   .main { padding: 1rem 0.85rem 2.4rem; }
-  .chrome { padding: 0.55rem 0.72rem 0; gap: 0.4rem 0.8rem; }
+  .chrome { padding: 0.55rem 0.85rem 0; gap: 0.4rem 0.8rem; }
   .brand { font-size: 1.35rem; padding-bottom: 0.5rem; }
   .topnav { gap: 0.25rem 0.9rem; flex-wrap: wrap; overflow: visible; }
   .topnav-btn { padding: 0.15rem 0 0.4rem; font-size: 0.8rem; }

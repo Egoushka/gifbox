@@ -98,7 +98,7 @@ type KindFilter = 'all' | 'gif' | 'image';
         <section class="hero">
           <p class="kicker">Personal meme desk</p>
           <h1>What should it <em>say?</em></h1>
-          <p class="hero-copy">Search GIFs and pictures, press <kbd>Enter</kbd> and the best match is on your clipboard. <kbd>Alt</kbd>+<kbd>1</kbd> to <kbd>9</kbd> picks another; <kbd>Esc</kbd> hides this window. Press <kbd>⌘K</kbd> to jump anywhere.</p>
+          <p class="hero-copy">Search GIFs and pictures, press <kbd>Enter</kbd> and the best match is on your clipboard. <kbd>Alt</kbd>+<kbd>1</kbd> to <kbd>9</kbd> picks another; <kbd>Esc</kbd> hides this window. Press <kbd>Cmd</kbd>+<kbd>K</kbd> to jump anywhere.</p>
           @if (recent().length) {
             <div class="recent" data-testid="recent">
               <span class="muted">Recent</span>
