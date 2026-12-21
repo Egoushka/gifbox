@@ -85,8 +85,13 @@ async fn generate(prompt: String, generator: Option<String>, enhance: bool, copy
 }
 
 #[tauri::command]
-async fn history(kind: Option<String>) -> R {
-    run(move |e| views::history(e, kind)).await
+async fn history(kind: Option<String>, find: Option<String>) -> R {
+    run(move |e| views::history(e, kind, find)).await
+}
+
+#[tauri::command]
+async fn undo(reason: Option<String>) -> R {
+    run(move |e| views::undo(e, reason)).await
 }
 
 #[tauri::command]
@@ -169,7 +174,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             search, fresh, surprise, pick, skip, favorite, favorites, ideas, edit, meme, templates, generate,
-            history, gifs, taste, lab, spend, doctor, defs, open_folder, hide_window
+            history, undo, gifs, taste, lab, spend, doctor, defs, open_folder, hide_window
         ])
         .run(tauri::generate_context!())
         .expect("error while running gifbox");

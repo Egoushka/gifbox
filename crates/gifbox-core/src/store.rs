@@ -14,6 +14,19 @@ pub fn now_ms() -> i64 {
         .unwrap_or(0)
 }
 
+/// Wraps a word for a LIKE match, escaping `%`, `_` and the escape character itself.
+fn like_pattern(word: &str) -> String {
+    let mut p = String::from("%");
+    for c in word.chars() {
+        if matches!(c, '%' | '_' | '\\') {
+            p.push('\\');
+        }
+        p.push(c);
+    }
+    p.push('%');
+    p
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 pub struct Gif {
     pub id: String,
@@ -234,20 +247,71 @@ impl Store {
 
     /// Newest first. `limit = None` returns everything.
     pub fn events(&self, kind: Option<&str>, limit: Option<usize>) -> Result<Vec<Event>> {
+        self.events_matching(kind, None, limit)
+    }
+
+    /// Newest first. `find` keeps events where every word matches kind, reason, query, variant, gif id,
+    /// or the gif's title or tags.
+    pub fn events_matching(
+        &self,
+        kind: Option<&str>,
+        find: Option<&str>,
+        limit: Option<usize>,
+    ) -> Result<Vec<Event>> {
+        let mut clauses: Vec<String> = Vec::new();
+        let mut params: Vec<String> = Vec::new();
+        if let Some(k) = kind.filter(|k| !k.is_empty()) {
+            clauses.push("e.kind = ?".into());
+            params.push(k.to_string());
+        }
+        for word in find.unwrap_or("").split_whitespace() {
+            let pattern = like_pattern(word);
+            clauses.push(
+                "(e.kind LIKE ? ESCAPE '\\' OR e.reason LIKE ? ESCAPE '\\' OR e.query LIKE ? ESCAPE '\\' \
+                 OR e.gif LIKE ? ESCAPE '\\' OR e.via LIKE ? ESCAPE '\\' OR g.title LIKE ? ESCAPE '\\' \
+                 OR g.tags LIKE ? ESCAPE '\\')"
+                    .into(),
+            );
+            for _ in 0..7 {
+                params.push(pattern.clone());
+            }
+        }
+        let where_sql = if clauses.is_empty() {
+            String::new()
+        } else {
+            format!("WHERE {}", clauses.join(" AND "))
+        };
         let sql = format!(
-            "SELECT id,ts,kind,gif,query,via,reason,detail FROM events {} ORDER BY ts DESC, id DESC {}",
-            if kind.is_some() { "WHERE kind=?1" } else { "" },
+            "SELECT e.id,e.ts,e.kind,e.gif,e.query,e.via,e.reason,e.detail FROM events e \
+             LEFT JOIN gifs g ON g.id=e.gif {where_sql} ORDER BY e.ts DESC, e.id DESC {}",
             limit.map(|l| format!("LIMIT {l}")).unwrap_or_default()
         );
         let mut st = self.conn.prepare(&sql)?;
-        let rows = if let Some(k) = kind {
-            st.query_map([k], Self::row_event)?
-                .collect::<rusqlite::Result<Vec<_>>>()?
-        } else {
-            st.query_map([], Self::row_event)?
-                .collect::<rusqlite::Result<Vec<_>>>()?
-        };
+        let rows = st
+            .query_map(
+                rusqlite::params_from_iter(params.iter().map(String::as_str)),
+                Self::row_event,
+            )?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(rows)
+    }
+
+    /// Remove the newest event that is not an undo; the caller records why it went.
+    pub fn remove_latest_event(&self) -> Result<Option<Event>> {
+        let tx = self.conn.unchecked_transaction()?;
+        let found = tx
+            .query_row(
+                "SELECT e.id,e.ts,e.kind,e.gif,e.query,e.via,e.reason,e.detail FROM events e \
+                 WHERE e.kind <> 'undo' ORDER BY e.ts DESC, e.id DESC LIMIT 1",
+                [],
+                Self::row_event,
+            )
+            .optional()?;
+        if let Some(e) = &found {
+            tx.execute("DELETE FROM events WHERE id=?1", [e.id])?;
+        }
+        tx.commit()?;
+        Ok(found)
     }
 
     /// Gifs whose latest favorite/unfavorite event is a favorite.

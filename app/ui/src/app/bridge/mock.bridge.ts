@@ -337,9 +337,36 @@ export class MockBridge implements Bridge {
     return this.tick({ gif: g, path: `/mock/cache/${g.id}.gif`, copied: o.copy, note: null });
   }
 
-  async history(kind?: string): Promise<GifEvent[]> {
-    const ev = this.events.filter((e) => !kind || e.kind === kind).sort((a, b) => b.ts - a.ts || b.id - a.id);
+  async history(kind?: string, find?: string): Promise<GifEvent[]> {
+    const words = (find ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+    const ev = this.events.filter((e) => {
+      if (kind && e.kind !== kind) return false;
+      if (!words.length) return true;
+      const g = e.gif ? this.gifs_.get(e.gif) : undefined;
+      const hay = [e.kind, e.reason, e.query ?? '', e.gif ?? '', e.via ?? '', g?.title ?? '', ...(g?.tags ?? [])].join(' ').toLowerCase();
+      return words.every((w) => hay.includes(w));
+    }).sort((a, b) => b.ts - a.ts || b.id - a.id);
     return this.tick(ev);
+  }
+
+  async undo(reason = 'undid the last step'): Promise<GifEvent | null> {
+    let idx = -1;
+    for (let i = this.events.length - 1; i >= 0; i--) {
+      if (this.events[i].kind !== 'undo') { idx = i; break; }
+    }
+    if (idx < 0) return this.tick(null);
+    const [removed] = this.events.splice(idx, 1);
+    this.rebuildFavs();
+    this.record('undo', removed.gif, removed.query, null, reason, { undid: removed.id, kind: removed.kind, reason: removed.reason });
+    return this.tick(removed);
+  }
+
+  private rebuildFavs() {
+    this.favs.clear();
+    for (const e of [...this.events].sort((a, b) => a.id - b.id)) {
+      if (e.kind === 'favorite' && e.gif) this.favs.add(e.gif);
+      else if (e.kind === 'unfavorite' && e.gif) this.favs.delete(e.gif);
+    }
   }
 
   async gifs(ids: string[]): Promise<Gif[]> {

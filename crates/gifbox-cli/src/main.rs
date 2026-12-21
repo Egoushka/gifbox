@@ -128,12 +128,19 @@ enum Cmd {
         #[arg(long, default_value = "generated because nothing found fit")]
         reason: String,
     },
-    /// Everything that happened, newest first, each with its reason.
+    /// Everything that happened, newest first, each with its reason. `--find` keeps events matching every word.
     History {
         #[arg(short, long)]
         kind: Option<String>,
         #[arg(short, long)]
         limit: Option<usize>,
+        #[arg(short, long)]
+        find: Option<String>,
+    },
+    /// Undo the newest recorded step; taste and favourites follow the remaining history.
+    Undo {
+        #[arg(long, default_value = "undid the last step")]
+        reason: String,
     },
     /// What gifbox has learned about you, derived from history.
     Taste,
@@ -387,10 +394,12 @@ fn run(cli: Cli) -> Result<ExitCode> {
             };
             done(json, &g, &path, c);
         }
-        Cmd::History { kind, limit } => {
-            let ev = eng.history(kind.as_deref(), limit)?;
+        Cmd::History { kind, limit, find } => {
+            let ev = eng.history_matching(kind.as_deref(), find.as_deref(), limit)?;
             if json {
                 println!("{}", serde_json::to_string_pretty(&ev)?);
+            } else if ev.is_empty() && find.is_some() {
+                println!("nothing in history matches");
             } else {
                 for e in ev {
                     println!(
@@ -403,6 +412,27 @@ fn run(cli: Cli) -> Result<ExitCode> {
                 }
             }
         }
+        Cmd::Undo { reason } => match eng.undo(&reason)? {
+            Some(e) => {
+                if json {
+                    println!("{}", serde_json::to_string_pretty(&e)?);
+                } else {
+                    println!(
+                        "undid {:<9} {}  {}",
+                        e.kind,
+                        e.gif.or(e.query).unwrap_or_default(),
+                        e.reason
+                    );
+                }
+            }
+            None => {
+                if json {
+                    println!("null");
+                } else {
+                    println!("nothing to undo");
+                }
+            }
+        },
         Cmd::Taste => {
             let p = eng.profile(12)?;
             if json {

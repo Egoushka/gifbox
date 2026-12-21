@@ -156,8 +156,13 @@ pub fn generate(
     Ok(made(&g, &p, copied, note))
 }
 
-pub fn history(e: &Engine, kind: Option<String>) -> Result<Value> {
-    to(&e.history(kind.as_deref(), None)?)
+pub fn history(e: &Engine, kind: Option<String>, find: Option<String>) -> Result<Value> {
+    to(&e.history_matching(kind.as_deref(), find.as_deref(), None)?)
+}
+
+/// Drop the newest recorded step and say what it was; `null` when there is nothing to undo.
+pub fn undo(e: &Engine, reason: Option<String>) -> Result<Value> {
+    to(&e.undo(&reason.unwrap_or_else(|| "undid the last step".into()))?)
 }
 
 /// GIF records for ids the history mentions; an id that no longer resolves is left out.
@@ -222,7 +227,8 @@ mod tests {
         assert_eq!(taste(&e).unwrap()["events_seen"], 0);
         assert!(lab(&e).unwrap().as_array().unwrap().is_empty());
         assert!(spend(&e).unwrap().as_array().unwrap().is_empty());
-        assert!(history(&e, None).unwrap().as_array().unwrap().is_empty());
+        assert!(history(&e, None, None).unwrap().as_array().unwrap().is_empty());
+        assert!(undo(&e, None).unwrap().is_null());
         assert!(doctor(&e).unwrap().is_array());
         assert!(!templates(&e).unwrap().as_array().unwrap().is_empty());
         assert_eq!(defs(&e).unwrap()["folders"].as_array().unwrap().len(), 4);

@@ -58,8 +58,11 @@ export class TauriBridge implements Bridge {
     });
   }
 
-  history(kind?: string) {
-    return invoke<GifEvent[]>('history', { kind: kind ?? null });
+  history(kind?: string, find?: string) {
+    return invoke<GifEvent[]>('history', { kind: kind ?? null, find: find ?? null });
+  }
+  undo(reason?: string) {
+    return invoke<GifEvent | null>('undo', { reason: reason ?? null });
   }
   gifs(ids: string[]) {
     return invoke<Gif[]>('gifs', { ids });
