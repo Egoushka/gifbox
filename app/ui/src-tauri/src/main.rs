@@ -150,7 +150,7 @@ fn summon(app: &tauri::AppHandle) {
 }
 
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -172,10 +172,30 @@ fn main() {
             }
             Ok(())
         })
+        // On macOS the red close button hides the window, as the dock icon and hotkey bring it back.
+        .on_window_event(|window, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (window, event);
+        })
         .invoke_handler(tauri::generate_handler![
             search, fresh, surprise, pick, skip, favorite, favorites, ideas, edit, meme, templates, generate,
             history, undo, gifs, taste, lab, spend, doctor, defs, open_folder, hide_window
-        ])
-        .run(tauri::generate_context!())
-        .expect("error while running gifbox");
+        ]);
+    // Tauri supplies the macOS Edit menu (copy, paste, select all), so text fields work there.
+    builder
+        .build(tauri::generate_context!())
+        .expect("error while building gifbox")
+        .run(|app, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                summon(app);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
 }

@@ -50,7 +50,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: app/src-tauri
+          workspaces: app/ui/src-tauri
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -62,7 +62,5 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf libxdo-dev
       - run: npm ci
         working-directory: app/ui
-      - run: npm run build
+      - run: npm run tauri build -- --no-bundle
         working-directory: app/ui
-      - run: cargo build --release
-        working-directory: app/src-tauri

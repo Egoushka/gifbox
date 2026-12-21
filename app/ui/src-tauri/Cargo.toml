@@ -13,7 +13,7 @@ default-run = "gifbox-app"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-gifbox-core = { path = "../../crates/gifbox-core" }
+gifbox-core = { path = "../../../crates/gifbox-core" }
 tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-opener = "2"
