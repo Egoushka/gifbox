@@ -322,6 +322,61 @@ fn edit_makes_a_child_gif_and_meme_uses_a_template_base() {
 }
 
 #[test]
+fn history_find_matches_events_and_gif_text() {
+    let (e, _t, _m) = mock_engine();
+    let out = e.search("facepalm", &SearchOpts::default()).unwrap();
+    e.pick(&out.hits[0].gif.id, "liked the cat", None).unwrap();
+    e.skip(&out.hits[1].gif.id, "wrong mood").unwrap();
+
+    let by_reason = e.history_matching(None, Some("liked"), None).unwrap();
+    assert_eq!(by_reason.len(), 1);
+    assert_eq!(by_reason[0].kind, "pick");
+
+    let by_query = e
+        .history_matching(Some("search"), Some("FACE"), None)
+        .unwrap();
+    assert_eq!(by_query.len(), 1);
+
+    let by_tag = e.history_matching(None, Some("dance"), None).unwrap();
+    assert!(by_tag.iter().any(|x| x.kind == "skip"));
+
+    let literal_pct = e.history_matching(None, Some("%"), None).unwrap();
+    assert!(literal_pct.is_empty(), "% is a literal, not a wildcard");
+}
+
+#[test]
+fn undo_drops_newest_step_restores_state_and_records_why() {
+    let (e, _t, _m) = mock_engine();
+    let out = e.search("facepalm", &SearchOpts::default()).unwrap();
+    let cat = out.hits[0].gif.id.clone();
+    e.favorite(&cat, true, "kept it").unwrap();
+    assert_eq!(e.favorites().unwrap().len(), 1);
+
+    let removed = e
+        .undo("changed my mind")
+        .unwrap()
+        .expect("something to undo");
+    assert_eq!(removed.kind, "favorite");
+    assert!(
+        e.favorites().unwrap().is_empty(),
+        "favorite state rolled back"
+    );
+    let ev = e.history(None, None).unwrap();
+    assert_eq!(ev[0].kind, "undo");
+    assert_eq!(ev[0].reason, "changed my mind");
+    assert_eq!(ev[0].detail["undid"], removed.id);
+
+    // The next undo drops the search before it, not the undo record itself.
+    let removed = e.undo("clear the search too").unwrap().unwrap();
+    assert_eq!(removed.kind, "search");
+    assert!(e
+        .history_matching(Some("search"), None, None)
+        .unwrap()
+        .is_empty());
+    assert!(e.undo("nothing left").unwrap().is_none());
+}
+
+#[test]
 fn folder_provider_searches_file_names() {
     let tmp = tempfile::tempdir().unwrap();
     let folder = tmp.path().join("gifs");

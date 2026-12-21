@@ -692,6 +692,36 @@ impl Engine {
     pub fn history(&self, kind: Option<&str>, limit: Option<usize>) -> Result<Vec<Event>> {
         self.store.events(kind, limit)
     }
+    /// History with a word filter over the event and its GIF. See `Store::events_matching`.
+    pub fn history_matching(
+        &self,
+        kind: Option<&str>,
+        find: Option<&str>,
+        limit: Option<usize>,
+    ) -> Result<Vec<Event>> {
+        self.store.events_matching(kind, find, limit)
+    }
+    /// Drop the newest recorded step (not an earlier undo) and record that undo with `reason`.
+    /// Spent money stays in the ledger; the cache and variant rows stay too.
+    pub fn undo(&self, reason: &str) -> Result<Option<Event>> {
+        let Some(removed) = self.store.remove_latest_event()? else {
+            return Ok(None);
+        };
+        self.store.record(
+            "undo",
+            removed.gif.as_deref(),
+            removed.query.as_deref(),
+            None,
+            reason,
+            &json!({
+                "undid": removed.id,
+                "kind": removed.kind,
+                "reason": removed.reason,
+                "detail": removed.detail,
+            }),
+        )?;
+        Ok(Some(removed))
+    }
     pub fn lab(&self) -> Result<Vec<LabRow>> {
         self.store.lab()
     }
