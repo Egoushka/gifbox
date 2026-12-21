@@ -1,5 +1,6 @@
 //! Definition files: sources, AI helpers, generators and meme templates are data, never code.
 
+use crate::env::Env;
 use crate::error::{Error, Result};
 use crate::tmpl;
 use serde::{Deserialize, Serialize};
@@ -369,10 +370,10 @@ fn validate_generator(g: &Generator) -> Result<()> {
 }
 
 /// Env var names a provider still needs, by name only.
-pub fn missing_env(names: &[String]) -> Vec<String> {
+pub fn missing_env(names: &[String], env: &Env) -> Vec<String> {
     names
         .iter()
-        .filter(|n| std::env::var(n).map(|v| v.is_empty()).unwrap_or(true))
+        .filter(|n| env.get(n).is_none())
         .cloned()
         .collect()
 }

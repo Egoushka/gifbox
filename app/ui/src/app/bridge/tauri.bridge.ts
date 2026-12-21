@@ -2,7 +2,7 @@ import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { Bridge } from './bridge';
 import {
-  Check, Defs, Gif, GifEvent, LabRow, LedgerRow, Made, Op, PreviewOut, Profile, SearchOut, SearchParams,
+  Check, Defs, EnvEntry, Gif, GifEvent, LabRow, LedgerRow, Made, Op, PreviewOut, Profile, SearchOut, SearchParams,
   Template, Variant,
 } from './types';
 
@@ -81,6 +81,9 @@ export class TauriBridge implements Bridge {
   }
   defs() {
     return invoke<Defs>('defs');
+  }
+  async saveEnv(entries: EnvEntry[]) {
+    await invoke('save_env', { entries });
   }
 
   src(g: Gif): string {

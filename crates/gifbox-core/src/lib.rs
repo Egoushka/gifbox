@@ -6,6 +6,7 @@ pub mod clip;
 pub mod defs;
 pub mod edit;
 pub mod engine;
+pub mod env;
 pub mod error;
 pub mod generate;
 pub mod http;
@@ -16,6 +17,7 @@ pub mod taste;
 pub mod tmpl;
 
 pub use engine::{Check, Dirs, Engine, Hit, Level, SearchOpts, SearchOut, Skipped};
+pub use env::Env;
 pub use error::{Error, Result};
 pub use store::Gif;
 

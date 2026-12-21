@@ -124,6 +124,18 @@ async fn defs() -> R {
     run(views::defs).await
 }
 
+#[derive(serde::Deserialize)]
+struct EnvEntry {
+    name: String,
+    value: String,
+}
+
+#[tauri::command]
+async fn save_env(entries: Vec<EnvEntry>) -> R {
+    let pairs: Vec<(String, String)> = entries.into_iter().map(|e| (e.name, e.value)).collect();
+    run(move |e| views::save_env(e, &pairs)).await
+}
+
 /// Open one of the definition folders (or the config or data root) in the file manager.
 #[tauri::command]
 fn open_folder(app: tauri::AppHandle, name: String) -> Result<(), String> {
@@ -165,7 +177,8 @@ fn main() {
             // Cached GIFs live under the data dir, wherever `GIFBOX_HOME` puts it: let the UI load them.
             let dirs = gifbox_core::Dirs::from_env();
             let _ = app.asset_protocol_scope().allow_directory(&dirs.data, true);
-            let key = std::env::var("GIFBOX_HOTKEY").unwrap_or_else(|_| "CommandOrControl+Shift+G".into());
+            let env = gifbox_core::Env::load(&dirs.config.join("env"));
+            let key = env.get("GIFBOX_HOTKEY").unwrap_or_else(|| "CommandOrControl+Shift+G".into());
             if let Err(e) = app.global_shortcut().register(key.as_str()) {
                 // Another app may own the combination: say so, keep running, the window still opens normally.
                 eprintln!("gifbox: could not register hotkey {key}: {e}. Set GIFBOX_HOTKEY to another combination.");
@@ -184,7 +197,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             search, fresh, surprise, pick, skip, favorite, favorites, ideas, edit, meme, templates, generate,
-            history, undo, gifs, taste, lab, spend, doctor, defs, open_folder, hide_window
+            history, undo, gifs, taste, lab, spend, doctor, defs, save_env, open_folder, hide_window
         ]);
     // Tauri supplies the macOS Edit menu (copy, paste, select all), so text fields work there.
     builder

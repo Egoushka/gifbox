@@ -1,16 +1,17 @@
 //! Generators and AI helpers: one submit call, an optional poll loop, a result as URL, base64 or raw bytes.
 
 use crate::defs::{Ai, Generator};
+use crate::env::Env;
 use crate::error::{msg, Error, Result};
 use crate::http;
 use crate::tmpl::{self, Vars};
 use base64::Engine as _;
 use std::time::{Duration, Instant};
 
-pub fn ask(ai: &Ai, prompt: &str) -> Result<String> {
+pub fn ask(ai: &Ai, prompt: &str, env: &Env) -> Result<String> {
     let mut vars = Vars::new();
     vars.insert("prompt".into(), prompt.to_string());
-    let json = http::call(&ai.http, &vars)?.json()?;
+    let json = http::call(&ai.http, &vars, env)?.json()?;
     tmpl::get_string(&json, &ai.reply).ok_or_else(|| {
         msg(format!(
             "{}: no text at `reply = \"{}\"` in the response",
@@ -20,11 +21,11 @@ pub fn ask(ai: &Ai, prompt: &str) -> Result<String> {
 }
 
 /// Run a generator and return the media bytes.
-pub fn run(g: &Generator, prompt: &str) -> Result<Vec<u8>> {
+pub fn run(g: &Generator, prompt: &str, env: &Env) -> Result<Vec<u8>> {
     let mut vars = Vars::new();
     vars.insert("prompt".into(), prompt.to_string());
     let started = Instant::now();
-    let submit = http::call(&g.submit, &vars)?;
+    let submit = http::call(&g.submit, &vars, env)?;
     let first_latency = started.elapsed();
 
     let mut last = submit;
@@ -43,7 +44,7 @@ pub fn run(g: &Generator, prompt: &str) -> Result<Vec<u8>> {
         let mut wait = first_latency.max(Duration::from_millis(100));
         loop {
             std::thread::sleep(wait);
-            let r = http::call(&poll.http, &vars)?;
+            let r = http::call(&poll.http, &vars, env)?;
             let j = r.json()?;
             let status = tmpl::get_string(&j, &poll.status).unwrap_or_default();
             if status == poll.done {

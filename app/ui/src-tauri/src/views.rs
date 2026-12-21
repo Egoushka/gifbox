@@ -202,7 +202,14 @@ pub fn defs(e: &Engine) -> Result<Value> {
         "ais": d.ais.iter().map(|a| json!({"id": a.id, "free": a.free, "enabled": a.enabled})).collect::<Vec<_>>(),
         "generators": d.generators.iter().map(|g| json!({"id": g.id, "free": g.free, "enabled": g.enabled, "cost_per_call": g.cost_per_call})).collect::<Vec<_>>(),
         "templates": d.templates,
+        "env": e.env.field_status().into_iter().collect::<std::collections::BTreeMap<_, _>>(),
     }))
+}
+
+/// Save editable environment values to `<config>/env`; values are write-only from the UI's side.
+pub fn save_env(e: &Engine, entries: &[(String, String)]) -> Result<Value> {
+    gifbox_core::Env::set_fields(&e.dirs.config.join("env"), entries)?;
+    Ok(Value::Null)
 }
 
 /// A folder the UI may open: one of the four definition folders, or the config or data root.
@@ -232,9 +239,26 @@ mod tests {
         assert!(doctor(&e).unwrap().is_array());
         assert!(!templates(&e).unwrap().as_array().unwrap().is_empty());
         assert_eq!(defs(&e).unwrap()["folders"].as_array().unwrap().len(), 4);
+        assert_eq!(defs(&e).unwrap()["env"]["GIPHY_API_KEY"], false);
         assert!(favorites(&e).unwrap().is_array());
         assert!(gifs(&e, vec!["nope".into()]).unwrap().as_array().unwrap().is_empty());
         assert!(surprise(&e, "").unwrap().is_null());
+    }
+
+    #[test]
+    fn save_env_marks_fields_set_without_returning_values() {
+        let d = tempfile::tempdir().unwrap();
+        let e = Engine::open(Dirs::at(d.path())).unwrap();
+        save_env(
+            &e,
+            &[("GIPHY_API_KEY".into(), "secret-ui-value".into())],
+        )
+        .unwrap();
+        let e = Engine::open(Dirs::at(d.path())).unwrap();
+        let out = defs(&e).unwrap();
+        assert_eq!(out["env"]["GIPHY_API_KEY"], true);
+        assert!(!out.to_string().contains("secret-ui-value"));
+        assert!(doctor(&e).unwrap().to_string().contains("provider giphy: ready"));
     }
 
     #[test]

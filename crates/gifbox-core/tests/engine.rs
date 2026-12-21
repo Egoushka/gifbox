@@ -159,6 +159,35 @@ fn a3_missing_env_skips_and_names_only_the_variable() {
 }
 
 #[test]
+fn env_file_supplies_keys_for_providers_and_doctor() {
+    let m = Mock::start();
+    let extra = "key = \"${GIFBOX_TEST_ENV_FILE_KEY_4821}\"";
+    let tmp = tempfile::tempdir().unwrap();
+    let dirs = Dirs::at(tmp.path());
+    std::fs::create_dir_all(dirs.config.join("providers.d")).unwrap();
+    std::fs::write(
+        dirs.config.join("providers.d/mock.toml"),
+        provider_file(m.port, extra),
+    )
+    .unwrap();
+    std::fs::write(
+        dirs.config.join("env"),
+        "GIFBOX_TEST_ENV_FILE_KEY_4821=\"file-secret-value\"\n",
+    )
+    .unwrap();
+    let e = Engine::open(dirs).unwrap();
+    assert!(e.env.issues().is_empty());
+    let out = e.search("x", &SearchOpts::default()).unwrap();
+    assert_eq!(out.hits.len(), 2);
+    assert_eq!(m.count("/search"), 1);
+    let d = e.doctor();
+    assert!(d
+        .iter()
+        .any(|c| c.what == "provider mock" && c.msg.contains("ready")));
+    assert!(!format!("{:?}", e.doctor()).contains("file-secret-value"));
+}
+
+#[test]
 fn a4_pick_lifts_that_kind_and_no_history_keeps_provider_order() {
     let (e, _t, _m) = mock_engine();
     let first = e.search("anything", &SearchOpts::default()).unwrap();

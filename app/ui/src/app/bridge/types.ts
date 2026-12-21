@@ -137,6 +137,13 @@ export interface Defs {
   ais: DefEntry[];
   generators: DefEntry[];
   templates: Template[];
+  /** Editable env names and whether a value is stored. Values are never sent to the UI. */
+  env: Record<string, boolean>;
+}
+
+export interface EnvEntry {
+  name: string;
+  value: string;
 }
 
 export interface SearchParams {
