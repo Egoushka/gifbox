@@ -212,6 +212,35 @@ pub fn save_env(e: &Engine, entries: &[(String, String)]) -> Result<Value> {
     Ok(Value::Null)
 }
 
+/// Remove editable environment names from `<config>/env`.
+pub fn clear_env(e: &Engine, names: &[String]) -> Result<Value> {
+    gifbox_core::Env::clear_fields(&e.dirs.config.join("env"), names)?;
+    Ok(Value::Null)
+}
+
+/// Create the local GIF folder (the given path, `GIFBOX_FOLDER`, or `~/Pictures/gifs`) and save it.
+pub fn prepare_folder(e: &Engine, requested: Option<&str>) -> Result<Value> {
+    let raw = requested
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .or_else(|| e.env.get("GIFBOX_FOLDER"))
+        .unwrap_or_else(|| "~/Pictures/gifs".into());
+    let path = gifbox_core::sources::expand_path(&raw, &e.env)?;
+    if !path.is_absolute() {
+        return Err(gifbox_core::Error::Msg(format!(
+            "folder path must be absolute or start with ~/: {raw}"
+        )));
+    }
+    std::fs::create_dir_all(&path)?;
+    let saved = path.to_string_lossy().to_string();
+    gifbox_core::Env::set_fields(
+        &e.dirs.config.join("env"),
+        &[("GIFBOX_FOLDER".to_string(), saved.clone())],
+    )?;
+    Ok(json!({"path": saved}))
+}
+
 /// A folder the UI may open: one of the four definition folders, or the config or data root.
 pub fn folder(name: &str) -> Option<std::path::PathBuf> {
     let dirs = Dirs::from_env();
@@ -259,6 +288,26 @@ mod tests {
         assert_eq!(out["env"]["GIPHY_API_KEY"], true);
         assert!(!out.to_string().contains("secret-ui-value"));
         assert!(doctor(&e).unwrap().to_string().contains("provider giphy: ready"));
+    }
+
+    #[test]
+    fn clear_env_and_prepare_folder_manage_the_env_file() {
+        let d = tempfile::tempdir().unwrap();
+        let e = Engine::open(Dirs::at(d.path())).unwrap();
+        save_env(&e, &[("GIPHY_API_KEY".into(), "secret-ui-value".into())]).unwrap();
+        clear_env(&e, &["GIPHY_API_KEY".into()]).unwrap();
+        let e = Engine::open(Dirs::at(d.path())).unwrap();
+        assert_eq!(defs(&e).unwrap()["env"]["GIPHY_API_KEY"], false);
+        let target = d.path().join("my gifs");
+        let made = prepare_folder(&e, Some(target.to_string_lossy().as_ref())).unwrap();
+        assert!(target.is_dir());
+        assert_eq!(made["path"], target.to_string_lossy().as_ref());
+        let e = Engine::open(Dirs::at(d.path())).unwrap();
+        assert_eq!(
+            e.env.get("GIFBOX_FOLDER").as_deref(),
+            Some(target.to_string_lossy().as_ref())
+        );
+        assert!(prepare_folder(&e, Some("relative/path".into())).is_err());
     }
 
     #[test]

@@ -85,6 +85,15 @@ export class TauriBridge implements Bridge {
   async saveEnv(entries: EnvEntry[]) {
     await invoke('save_env', { entries });
   }
+  async clearEnv(names: string[]) {
+    await invoke('clear_env', { names });
+  }
+  prepareFolder(path?: string) {
+    return invoke<{ path: string }>('prepare_folder', { path: path ?? null });
+  }
+  reloadHotkey() {
+    return invoke<string>('reload_hotkey');
+  }
 
   src(g: Gif): string {
     return g.path ? convertFileSrc(g.path) : g.preview;

@@ -96,6 +96,61 @@ impl Env {
             .collect()
     }
 
+    /// Remove editable fields from `path`, keeping comments and every other line. Missing files are a no-op.
+    pub fn clear_fields(path: &Path, names: &[String]) -> std::io::Result<()> {
+        let allowed = Self::field_names();
+        let drop: std::collections::BTreeSet<&str> = names
+            .iter()
+            .map(String::as_str)
+            .filter(|n| allowed.contains(n))
+            .collect();
+        if drop.is_empty() {
+            return Ok(());
+        }
+        let old = match std::fs::read_to_string(path) {
+            Ok(t) => t,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(e) => return Err(e),
+        };
+        let mut out = String::new();
+        for line in old.lines() {
+            let trimmed = line.trim();
+            let body = trimmed
+                .strip_prefix("export ")
+                .map(str::trim_start)
+                .unwrap_or(trimmed);
+            let name = body.split_once('=').map(|(k, _)| k.trim());
+            if name.is_some_and(|n| drop.contains(n)) {
+                continue;
+            }
+            out.push_str(line);
+            out.push('\n');
+        }
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let tmp = path.with_extension("env.tmp");
+        {
+            use std::io::Write;
+            let mut opts = std::fs::OpenOptions::new();
+            opts.write(true).create(true).truncate(true);
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::OpenOptionsExt;
+                opts.mode(0o600);
+            }
+            let mut f = opts.open(&tmp)?;
+            f.write_all(out.as_bytes())?;
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o600))?;
+        }
+        std::fs::rename(&tmp, path)?;
+        Ok(())
+    }
+
     /// Merge values into `path` (creating it with 0600 on Unix). Empty values and names outside the editable set
     /// are ignored; a value with a newline is an error and is never echoed.
     pub fn set_fields(path: &Path, values: &[(String, String)]) -> std::io::Result<()> {
@@ -251,5 +306,39 @@ mod tests {
         }
         let err = Env::set_fields(&p, &[("GIPHY_API_KEY".into(), "a\nb".into())]).unwrap_err();
         assert!(!err.to_string().contains("a\nb"));
+    }
+
+    #[test]
+    fn clear_fields_drops_only_named_editable_values() {
+        let t = tempfile::tempdir().unwrap();
+        let p = t.path().join("config/env");
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(
+            &p,
+            "# keep\nGIPHY_API_KEY=secret-one\nOTHER=stays\nexport GIFBOX_FOLDER=/tmp/gifs\n",
+        )
+        .unwrap();
+        Env::clear_fields(
+            &p,
+            &[
+                "GIPHY_API_KEY".into(),
+                "GIFBOX_FOLDER".into(),
+                "NOT_ALLOWED".into(),
+            ],
+        )
+        .unwrap();
+        let text = std::fs::read_to_string(&p).unwrap();
+        assert!(!text.contains("secret-one"));
+        assert!(text.contains("# keep"));
+        assert!(text.contains("OTHER=stays"));
+        assert!(!text.contains("GIFBOX_FOLDER"));
+        assert_eq!(Env::load(&p).get("GIPHY_API_KEY"), None);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&p).unwrap().permissions().mode() & 0o777;
+            assert_eq!(mode, 0o600);
+        }
+        Env::clear_fields(&t.path().join("missing"), &["GIPHY_API_KEY".into()]).unwrap();
     }
 }

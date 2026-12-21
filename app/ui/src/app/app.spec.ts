@@ -102,4 +102,81 @@ describe('App', () => {
     expect(el.querySelector('[data-testid=events] .kind')?.textContent).toContain('undo');
     expect(el.querySelector('[data-testid=copied]')?.textContent).toContain('Undid');
   });
+
+  it('shows setup status and recent searches on the landing screen', async () => {
+    const { el, settle } = await mount();
+    expect(el.querySelector('[data-testid=setup-banner]')?.textContent).toContain('finish setup');
+    expect(el.querySelector('[data-testid=setup-pill]')?.textContent).toContain('to set up');
+    const recent = el.querySelector('[data-testid=recent]')!;
+    expect(recent.textContent).toContain('facepalm');
+    const chip = [...recent.querySelectorAll<HTMLButtonElement>('.chip')].find((b) => b.textContent?.trim() === 'facepalm')!;
+    chip.click();
+    await settle();
+    expect(el.querySelector<HTMLInputElement>('[data-testid=query]')!.value).toBe('facepalm');
+    expect(el.querySelectorAll('[data-testid=card]').length).toBeGreaterThan(0);
+  });
+
+  it('opens the command palette with Ctrl+K and runs a screen command', async () => {
+    const { el, settle } = await mount();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+    await settle();
+    const box = el.querySelector<HTMLInputElement>('[data-testid=palette-input]')!;
+    expect(box).not.toBeNull();
+    box.value = 'settings';
+    box.dispatchEvent(new Event('input'));
+    await settle();
+    box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await settle();
+    expect(el.querySelector('[data-testid=palette-input]')).toBeNull();
+    expect(el.querySelector('[data-testid=nav-settings]')?.getAttribute('aria-current')).toBe('page');
+    expect(el.querySelector('[data-testid=setup-overview]')).not.toBeNull();
+  });
+
+  it('creates the default local GIF folder from Settings and updates readiness', async () => {
+    const { bridge, el, settle } = await mount();
+    el.querySelector<HTMLButtonElement>('[data-testid=nav-settings]')!.click();
+    await settle();
+    expect(el.querySelector('[data-testid=doctor]')?.textContent).toContain('does not exist yet');
+    el.querySelector<HTMLButtonElement>('[data-testid=folder-create]')!.click();
+    await settle();
+    expect(el.querySelector('[data-testid=folder-ready]')?.textContent).toContain('~/Pictures/gifs');
+    expect((await bridge.defs()).env['GIFBOX_FOLDER']).toBe(true);
+    expect(el.querySelector('[data-testid=doctor]')?.textContent).not.toContain('does not exist yet');
+  });
+
+  it('clears a stored key only after a second confirmation click', async () => {
+    const { bridge, el, settle } = await mount();
+    el.querySelector<HTMLButtonElement>('[data-testid=nav-settings]')!.click();
+    await settle();
+    const input = el.querySelector<HTMLInputElement>('[data-testid=env-TENOR_API_KEY]')!;
+    input.value = 'test-tenor-value';
+    input.dispatchEvent(new Event('input'));
+    el.querySelector<HTMLButtonElement>('[data-testid=env-save]')!.click();
+    await settle();
+    expect((await bridge.defs()).env['TENOR_API_KEY']).toBe(true);
+    const clear = el.querySelector<HTMLButtonElement>('[data-testid=env-clear-TENOR_API_KEY]')!;
+    clear.click();
+    await settle();
+    expect(clear.textContent).toContain('Confirm clear');
+    expect((await bridge.defs()).env['TENOR_API_KEY']).toBe(true);
+    clear.click();
+    await settle();
+    expect((await bridge.defs()).env['TENOR_API_KEY']).toBe(false);
+    expect(el.querySelector('[data-testid=env-saved]')?.textContent).toContain('cleared');
+  });
+
+  it('saves and applies a new global hotkey from Settings', async () => {
+    const { bridge, el, settle } = await mount();
+    el.querySelector<HTMLButtonElement>('[data-testid=nav-settings]')!.click();
+    await settle();
+    const input = el.querySelector<HTMLInputElement>('[data-testid=env-GIFBOX_HOTKEY]')!;
+    input.value = 'Alt+Space';
+    input.dispatchEvent(new Event('input'));
+    await settle();
+    el.querySelector<HTMLButtonElement>('[data-testid=env-save]')!.click();
+    await settle();
+    expect(await bridge.reloadHotkey()).toBe('Alt+Space');
+    expect(el.querySelector('[data-testid=setup-overview]')?.textContent).toContain('Alt+Space');
+    expect(el.querySelector<HTMLInputElement>('[data-testid=env-GIFBOX_HOTKEY]')!.value).toBe('');
+  });
 });

@@ -36,6 +36,12 @@ export interface Bridge {
   defs(): Promise<Defs>;
   /** Merge non-empty edits into `<config>/env` (0600). Values are write-only. */
   saveEnv(entries: EnvEntry[]): Promise<void>;
+  /** Remove names from `<config>/env`; comments and other variables stay. */
+  clearEnv(names: string[]): Promise<void>;
+  /** Create the local GIF folder (default `~/Pictures/gifs`) and save GIFBOX_FOLDER. */
+  prepareFolder(path?: string): Promise<{ path: string }>;
+  /** Re-register the global hotkey from the saved config; returns the active combination. */
+  reloadHotkey(): Promise<string>;
 
   /** Something an <img> can load for this GIF. */
   src(g: Gif): string;

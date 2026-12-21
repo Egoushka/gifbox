@@ -50,7 +50,7 @@ function installedChromium() {
 }
 const browser = await chromium.launch({ executablePath: installedChromium() });
 const errors = [];
-const page = await browser.newPage({ viewport: { width: 1100, height: 760 }, deviceScaleFactor: 1 });
+const page = await browser.newPage({ viewport: { width: 960, height: 680 }, deviceScaleFactor: 1 });
 page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text()}`));
 page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
 page.on('requestfailed', (r) => errors.push(`request failed: ${r.url().slice(0, 80)}`));
@@ -68,6 +68,13 @@ try {
   await page.waitForSelector('[data-testid=query]');
   check(await page.evaluate(() => document.activeElement?.getAttribute('data-testid') === 'query'), 'search box has the focus on open');
   check((await page.locator('[data-testid=results]').count()) === 0, 'no results before a query');
+  check((await page.locator('[data-testid=launch-settings]').count()) === 1, 'search landing offers a launchpad');
+  await page.waitForSelector('[data-testid=setup-banner]');
+  check((await page.locator('[data-testid=setup-banner]').count()) === 1, 'setup banner shows on an unfinished install');
+  await page.waitForSelector('[data-testid=recent]');
+  check((await page.locator('[data-testid=recent]').innerText()).includes('facepalm'), 'recent searches show on the landing');
+  await settle();
+  await shot('landing');
 
   // Type a query: results appear live, and Enter copies the top hit with a visible confirmation.
   await page.fill('[data-testid=query]', 'happy dance');
@@ -82,6 +89,16 @@ try {
   await page.waitForSelector('[data-testid=copied]');
   check(/Copied/.test(await page.locator('[data-testid=copied]').innerText()), 'Enter shows a copied confirmation');
   await shot('copied');
+
+  // Command palette: jump away and back without touching the mouse.
+  await page.keyboard.press('Control+K');
+  await page.waitForSelector('[data-testid=palette-input]');
+  await page.fill('[data-testid=palette-input]', 'taste');
+  await page.press('[data-testid=palette-input]', 'Enter');
+  await page.waitForSelector('[data-testid=nav-taste][aria-current=page]');
+  check(true, 'command palette jumps to a screen');
+  await page.click('[data-testid=nav-search]');
+  await page.waitForSelector('[data-testid=results] [data-testid=card]');
 
   // Other ideas become chips; trying one searches through the variant.
   await page.getByRole('button', { name: /Other ideas/ }).click();
@@ -109,6 +126,33 @@ try {
     await shot(name);
   }
   check((await page.locator('[data-testid=doctor] li').count()) >= 1, 'doctor lists checks');
+  check((await page.locator('[data-testid=setup-overview]').innerText()).includes('to finish'), 'settings shows setup progress');
+
+  // Settings: create the local folder, save a key, then clear it with double confirmation.
+  await page.click('[data-testid=folder-create]');
+  await page.waitForSelector('[data-testid=folder-ready]');
+  check((await page.locator('[data-testid=folder-ready]').innerText()).includes('~/Pictures/gifs'), 'settings creates the local GIF folder');
+  const keyInput = page.locator('[data-testid=env-GIPHY_API_KEY]');
+  check((await keyInput.getAttribute('type')) === 'password', 'keys stay masked');
+  await keyInput.fill('demo-key-value');
+  await page.click('[data-testid=env-save]');
+  await page.waitForSelector('[data-testid=env-saved]');
+  check((await keyInput.inputValue()) === '', 'saved key is never shown again');
+  await page.click('[data-testid=env-clear-GIPHY_API_KEY]');
+  await page.waitForFunction(() => document.querySelector('[data-testid=env-clear-GIPHY_API_KEY]')?.textContent?.includes('Confirm'));
+  check((await page.locator('[data-testid=env-clear-GIPHY_API_KEY]').innerText()).includes('Confirm'), 'clear asks for confirmation');
+  await page.click('[data-testid=env-clear-GIPHY_API_KEY]');
+  await page.waitForFunction(() => document.querySelector('[data-testid=env-saved]')?.textContent?.includes('cleared'));
+  check(true, 'stored key can be cleared from the app');
+  await page.fill('[data-testid=env-GIFBOX_HOTKEY]', 'Alt+Space');
+  await page.click('[data-testid=env-save]');
+  await page.waitForFunction(() => document.querySelector('[data-testid=setup-overview]')?.textContent?.includes('Alt+Space'));
+  check(true, 'a new hotkey is saved and applied');
+  await page.locator('[data-testid=group-sources]').scrollIntoViewIfNeeded();
+  await settle();
+  await shot('settings-fields');
+  await page.locator('[data-testid=setup-overview]').scrollIntoViewIfNeeded();
+  await shot('settings-setup');
   await page.click('[data-testid=nav-history]');
   await page.waitForSelector('[data-testid=events] li');
   const kinds = await page.locator('[data-testid=events] .kind').allInnerTexts();
@@ -140,6 +184,9 @@ try {
   await page.waitForSelector('[data-testid=generated]');
   check(/Spent so far: \$\d/.test(await page.locator('[data-testid=spend]').innerText()), 'generate shows spend');
   await shot('generate');
+  await page.click('[data-testid=edit-generated]');
+  await page.waitForSelector('[data-testid=preview] img');
+  check(true, 'generated GIF opens in the editor');
 
   // A fresh start (no history) shows friendly empty states rather than blanks.
   await page.goto(`${base}?empty`);

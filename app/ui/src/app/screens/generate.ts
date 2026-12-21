@@ -15,6 +15,14 @@ import { Icon } from '../ui/icon';
         @else if (made(); as m) {
           <img [src]="hub.bridge.src(m.gif)" [alt]="m.gif.title" draggable="false" data-testid="generated" />
           <p class="muted">{{ m.copied ? 'Copied.' : 'Saved.' }}</p>
+          <div class="row center">
+            <button type="button" class="btn" (click)="hub.edit(m.gif)" data-testid="edit-generated">
+              <gb-icon name="editor" /> Edit this GIF
+            </button>
+            <button type="button" class="btn subtle" (click)="hub.go('history')">
+              <gb-icon name="history" /> See history
+            </button>
+          </div>
         } @else {
           <p class="lead">Nothing fits? Describe it and make it.</p>
         }
