@@ -72,8 +72,20 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          path: dist
-          merge-multiple: true
+          name: gifbox-macos
+          path: downloads/macos
+      - uses: actions/download-artifact@v4
+        with:
+          name: gifbox-windows
+          path: downloads/windows
+      - name: Collect installers
+        shell: bash
+        run: |
+          mkdir -p dist
+          find downloads -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.msi' \) -exec cp {} dist/ \;
+          for ext in dmg exe msi; do
+            find dist -maxdepth 1 -type f -name "*.$ext" | grep -q . || { echo "missing .$ext installer"; exit 1; }
+          done
       - id: meta
         shell: bash
         run: |
