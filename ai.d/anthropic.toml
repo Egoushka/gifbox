@@ -4,7 +4,7 @@ free = false
 cost_per_call = 0.0005
 method = "POST"
 url = "https://api.anthropic.com/v1/messages"
-body = '{"model":"${GIFBOX_ANTHROPIC_MODEL:-claude-haiku-5-5}","max_tokens":300,"messages":[{"role":"user","content":{prompt}}]}'
+body = '{"model":${GIFBOX_ANTHROPIC_MODEL:-claude-haiku-5-5},"max_tokens":300,"messages":[{"role":"user","content":{prompt}}]}'
 reply = "content.0.text"
 [headers]
 x-api-key = "${ANTHROPIC_API_KEY}"

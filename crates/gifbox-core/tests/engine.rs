@@ -60,6 +60,14 @@ impl Mock {
                         req.respond(tiny_http::Response::from_data(gif_bytes(3)))
                     }
                     "/gen" => req.respond(json(r#"{"job":"j1"}"#.into())),
+                    "/ai/fail" => req.respond(
+                        tiny_http::Response::from_string(r#"{"error":"no credit"}"#)
+                            .with_status_code(500),
+                    ),
+                    "/ai/ok" => req.respond(json(
+                        r#"{"choices":[{"message":{"content":"1. happy cat\n2. cat party"}}]}"#
+                            .into(),
+                    )),
                     "/gen/j1" => {
                         let b = base64::engine::general_purpose::STANDARD.encode(gif_bytes(2));
                         req.respond(json(format!(r#"{{"status":"done","b64":"{b}"}}"#)))
@@ -277,6 +285,56 @@ fn a8_every_event_has_a_reason_and_history_is_newest_first() {
             .is_err(),
         "an empty reason is refused"
     );
+}
+
+#[test]
+fn builtin_json_bodies_render_valid_json() {
+    let (defs, issues) = gifbox_core::defs::Defs::load(None);
+    assert!(issues.is_empty(), "{issues:?}");
+    let vars: gifbox_core::tmpl::Vars =
+        [("prompt".to_string(), "a \"quoted\"\nprompt".to_string())].into();
+    let env = gifbox_core::Env::default();
+    let mut bodies = 0;
+    for body in defs
+        .ais
+        .iter()
+        .filter_map(|a| a.http.body.as_deref())
+        .chain(
+            defs.generators
+                .iter()
+                .filter_map(|g| g.submit.body.as_deref()),
+        )
+    {
+        let r =
+            gifbox_core::tmpl::render(body, &vars, &env, gifbox_core::tmpl::Mode::Json).unwrap();
+        serde_json::from_str::<serde_json::Value>(&r.text).unwrap_or_else(|e| {
+            panic!("built-in body is not JSON: {e}: {}", r.text);
+        });
+        bodies += 1;
+    }
+    assert!(bodies >= 3);
+}
+
+#[test]
+fn ideas_falls_back_to_next_ready_ai() {
+    let m = Mock::start();
+    let ai = |id: &str, path: &str, cost: f64| {
+        format!(
+            "id = \"{id}\"\ncost_per_call = {cost}\nmethod = \"POST\"\nurl = \"http://127.0.0.1:{}/ai/{path}\"\nbody = '{{\"prompt\":{{prompt}}}}'\nreply = \"choices.0.message.content\"\n",
+            m.port
+        )
+    };
+    let (e, _t) = engine_with(&[
+        ("ai.d", "a-fail.toml", ai("a-fail", "fail", 0.0001)),
+        ("ai.d", "b-ok.toml", ai("b-ok", "ok", 0.0002)),
+    ]);
+    let vs = e.ideas("cat", Some(2), "testing").unwrap();
+    assert!(vs.iter().all(|v| v.how == "ai:b-ok"), "{vs:?}");
+    assert_eq!(m.count("/ai/fail"), 1);
+    assert_eq!(m.count("/ai/ok"), 1);
+    let ev = e.history(Some("ai-error"), None).unwrap();
+    assert_eq!(ev.len(), 1);
+    assert_eq!(ev[0].detail["ai"], "a-fail");
 }
 
 #[test]

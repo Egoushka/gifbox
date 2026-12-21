@@ -425,7 +425,7 @@ impl Engine {
 
     // ---- ideas ---------------------------------------------------------------------------------------------------
 
-    fn ready_ai(&self) -> Option<&Ai> {
+    fn ready_ais(&self) -> Vec<&Ai> {
         let mut v: Vec<&Ai> = self
             .defs
             .ais
@@ -438,7 +438,7 @@ impl Engine {
                 .unwrap()
                 .then(a.id.cmp(&b.id))
         });
-        v.first().copied()
+        v
     }
 
     /// Change the idea. One variant per source plus one wildcard by default; AI first when a helper is ready.
@@ -453,16 +453,17 @@ impl Engine {
                 + 1
         });
         let mut found: Vec<(String, String)> = Vec::new();
-        if let Some(ai) = self.ready_ai() {
-            match generate::ask(ai, &crate::ideas::ai_prompt(query, &taste, n), &self.env) {
+        let prompt = crate::ideas::ai_prompt(query, &taste, n);
+        for ai in self.ready_ais() {
+            match generate::ask(ai, &prompt, &self.env) {
                 Ok(reply) => {
                     self.store
                         .ledger_add("ai-call", &ai.id, 1.0, ai.cost_per_call, "ideas")?;
-                    found.extend(
-                        crate::ideas::parse_lines(&reply, query, n)
-                            .into_iter()
-                            .map(|t| (t, format!("ai:{}", ai.id))),
-                    );
+                    let parsed = crate::ideas::parse_lines(&reply, query, n);
+                    if !parsed.is_empty() {
+                        found.extend(parsed.into_iter().map(|t| (t, format!("ai:{}", ai.id))));
+                        break;
+                    }
                 }
                 Err(e) => {
                     self.store.record(
@@ -470,7 +471,7 @@ impl Engine {
                         None,
                         Some(query),
                         None,
-                        "the AI helper failed, local ideas used instead",
+                        "the AI helper failed, trying the next helper or local ideas",
                         &json!({"ai": ai.id, "error": e.to_string()}),
                     )?;
                 }
@@ -626,23 +627,43 @@ impl Engine {
         let gen = self.pick_generator(generator)?;
         let mut prompt = prompt.to_string();
         if enhance {
-            if let Some(ai) = self.ready_ai() {
-                let taste = self.taste()?;
-                let (likes, _) = taste.top(6);
-                let l: Vec<_> = likes.iter().map(|x| x.0.as_str()).collect();
-                let ask = format!(
-                    "Rewrite this as one vivid image-generation prompt for a looping reaction GIF, under 40 words, no quotes. {}Idea: {prompt}",
-                    if l.is_empty() { String::new() } else { format!("Taste: {}. ", l.join(", ")) }
-                );
-                let better = generate::ask(ai, &ask, &self.env)?;
-                self.store.ledger_add(
-                    "ai-call",
-                    &ai.id,
-                    1.0,
-                    ai.cost_per_call,
-                    "enhance prompt",
-                )?;
-                prompt = better.trim().trim_matches('"').to_string();
+            let taste = self.taste()?;
+            let (likes, _) = taste.top(6);
+            let l: Vec<_> = likes.iter().map(|x| x.0.as_str()).collect();
+            let ask = format!(
+                "Rewrite this as one vivid image-generation prompt for a looping reaction GIF, under 40 words, no quotes. {}Idea: {prompt}",
+                if l.is_empty() { String::new() } else { format!("Taste: {}. ", l.join(", ")) }
+            );
+            let mut last_error = None;
+            for ai in self.ready_ais() {
+                match generate::ask(ai, &ask, &self.env) {
+                    Ok(better) => {
+                        self.store.ledger_add(
+                            "ai-call",
+                            &ai.id,
+                            1.0,
+                            ai.cost_per_call,
+                            "enhance prompt",
+                        )?;
+                        prompt = better.trim().trim_matches('"').to_string();
+                        last_error = None;
+                        break;
+                    }
+                    Err(e) => {
+                        self.store.record(
+                            "ai-error",
+                            None,
+                            Some(&prompt),
+                            None,
+                            "the AI helper failed, trying the next helper",
+                            &json!({"ai": ai.id, "error": e.to_string()}),
+                        )?;
+                        last_error = Some(e);
+                    }
+                }
+            }
+            if let Some(e) = last_error {
+                return Err(e);
             }
         }
         let bytes = generate::run(gen, &prompt, &self.env)?;

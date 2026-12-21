@@ -256,6 +256,20 @@ mod tests {
     }
 
     #[test]
+    fn json_mode_quotes_unquoted_env_placeholders() {
+        let r = render(
+            r#"{"model":${GIFBOX_TEST_MODEL:-haiku-5-5},"n":1}"#,
+            &vars(),
+            &Env::default(),
+            Mode::Json,
+        )
+        .unwrap();
+        assert_eq!(r.text, r#"{"model":"haiku-5-5","n":1}"#);
+        let parsed: Value = serde_json::from_str(&r.text).unwrap();
+        assert_eq!(parsed["model"], "haiku-5-5");
+    }
+
+    #[test]
     fn env_missing_names_the_variable_only() {
         let e = render(
             "k=${GIFBOX_TEST_DEFINITELY_UNSET}",

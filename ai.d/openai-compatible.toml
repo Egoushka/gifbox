@@ -5,7 +5,7 @@ free = false
 cost_per_call = 0.0005
 method = "POST"
 url = "${GIFBOX_AI_URL:-https://api.openai.com/v1/chat/completions}"
-body = '{"model":"${GIFBOX_AI_MODEL:-gpt-4o-mini}","max_tokens":300,"messages":[{"role":"user","content":{prompt}}]}'
+body = '{"model":${GIFBOX_AI_MODEL:-gpt-4o-mini},"max_tokens":300,"messages":[{"role":"user","content":{prompt}}]}'
 reply = "choices.0.message.content"
 [headers]
 Authorization = "Bearer ${GIFBOX_AI_KEY}"
