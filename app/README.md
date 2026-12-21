@@ -5,10 +5,10 @@ Press the global hotkey (default `Ctrl/Cmd+Shift+G`, change it with `GIFBOX_HOTK
 your clipboard and the window hides. `Alt+1` to `Alt+9` picks another hit, `Esc` hides the window. On macOS the red close
 button hides the window and the dock icon brings it back; on Windows the close button quits.
 
-Windows installers (`.exe`, `.msi`) and a universal macOS disk image (Apple Silicon and Intel) are built on `v*` tags by
-`.github/workflows/release.yml` and attached to a draft GitHub release. Apple signing and notarization run when these
-repository secrets are set: `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`,
-`APPLE_PASSWORD`, `APPLE_TEAM_ID`.
+Windows installers (`.exe`, `.msi`) and a universal macOS disk image (Apple Silicon and Intel) are built on every push
+to `main` by `.github/workflows/release.yml` and published to the rolling `latest` release automatically; `v*` tags make a
+versioned release too. Apple signing and notarization run when these repository secrets are set: `APPLE_CERTIFICATE`,
+`APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`.
 
 ## Try the UI in a browser
 
