@@ -45,14 +45,14 @@ fn doctor_never_prints_a_secret_value() {
     std::fs::create_dir_all(&cfg).unwrap();
     std::fs::write(
         cfg.join("env"),
-        "GIPHY_API_KEY=sekrit-env-file-456\nTENOR_API_KEY=\"sekrit-tenor-789\"\n",
+        "GIPHY_API_KEY=sekrit-env-file-456\nGIFBOX_AI_KEY=\"sekrit-quoted-789\"\n",
     )
     .unwrap();
     let out = Command::new(env!("CARGO_BIN_EXE_gifbox"))
         .arg("doctor")
         .env("GIFBOX_HOME", t.path())
         .env_remove("GIPHY_API_KEY")
-        .env_remove("TENOR_API_KEY")
+        .env_remove("GIFBOX_AI_KEY")
         .env("OPENAI_API_KEY", "sekrit-value-123")
         .output()
         .unwrap();
@@ -60,7 +60,6 @@ fn doctor_never_prints_a_secret_value() {
         String::from_utf8_lossy(&out.stdout).to_string() + &String::from_utf8_lossy(&out.stderr);
     assert!(!s.contains("sekrit-value-123"));
     assert!(!s.contains("sekrit-env-file-456"));
-    assert!(!s.contains("sekrit-tenor-789"));
+    assert!(!s.contains("sekrit-quoted-789"));
     assert!(s.contains("provider giphy: ready"), "{s}");
-    assert!(s.contains("provider tenor: ready"), "{s}");
 }

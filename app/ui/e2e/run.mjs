@@ -81,7 +81,7 @@ try {
   await page.waitForSelector('[data-testid=results] [data-testid=card]');
   const cards = await page.locator('[data-testid=card]').count();
   check(cards >= 2, `results grid shows hits (${cards})`);
-  check((await page.locator('[data-testid=skipped]').innerText()).includes('TENOR_API_KEY'), 'skipped strip names TENOR_API_KEY');
+  check((await page.locator('[data-testid=skipped]').innerText()).includes('GIPHY_API_KEY'), 'skipped strip names GIPHY_API_KEY');
   check((await page.locator('[data-testid=copied]').count()) === 0, 'no confirmation before Enter');
   await settle();
   await shot('search');

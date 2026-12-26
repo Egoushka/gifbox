@@ -12,7 +12,7 @@ telemetry, no hosted service.
 
 - **One summon, one line, Enter.** The top hit is fetched and the file itself (not a link) lands on the clipboard.
   The window stays open so you can pick again; `Esc` hides it. Digits pick the n-th result.
-- **Sources are files.** Giphy, Tenor, Openverse pictures and a folder on your disk ship as examples. Openverse returns
+- **Sources are files.** Giphy, Openverse pictures and a folder on your disk ship as examples. Openverse returns
   still pictures without a key. A new source is a TOML file with a URL, query parameters and the paths to the fields in
   the response. No code, no release.
 - **Taste from history.** Picks raise the words in a GIF's title and tags, skips lower them. Weights come from how rare
@@ -162,5 +162,5 @@ The spec in `docs/specs/` lists the acceptance checks (A1 to A13) and which test
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE). Giphy, Tenor and every other service you connect have their own terms; gifbox sends them
+MIT. See [LICENSE](LICENSE). Giphy and every other service you connect have their own terms; gifbox sends them
 only the query and the key you set.

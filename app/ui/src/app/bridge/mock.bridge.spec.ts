@@ -7,7 +7,7 @@ describe('MockBridge', () => {
     const out = await b.search('happy dance');
     expect(out.hits.length).toBeGreaterThan(0);
     expect(out.hits[0].title.toLowerCase()).toContain('dance');
-    expect(out.skipped).toEqual([{ provider: 'tenor', reason: 'needs TENOR_API_KEY' }]);
+    expect(out.skipped).toEqual([{ provider: 'giphy', reason: 'needs GIPHY_API_KEY' }]);
   });
 
   it('finds nothing for words no GIF has', async () => {

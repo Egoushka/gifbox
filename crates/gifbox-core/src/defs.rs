@@ -233,13 +233,8 @@ macro_rules! builtin {
     };
 }
 
-const BUILTIN_PROVIDERS: &[(&str, &str)] = builtin!(
-    "providers.d",
-    "giphy.toml",
-    "tenor.toml",
-    "openverse.toml",
-    "local.toml"
-);
+const BUILTIN_PROVIDERS: &[(&str, &str)] =
+    builtin!("providers.d", "giphy.toml", "openverse.toml", "local.toml");
 const BUILTIN_AI: &[(&str, &str)] = builtin!("ai.d", "openai-compatible.toml", "anthropic.toml");
 const BUILTIN_GENERATORS: &[(&str, &str)] =
     builtin!("generators.d", "pollinations.toml", "openai-images.toml");

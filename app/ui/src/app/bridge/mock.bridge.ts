@@ -15,21 +15,21 @@ interface Seed {
 }
 
 const SEEDS: Seed[] = [
-  { id: 'a1', title: 'Facepalm, slow and deep', tags: ['facepalm', 'disappointed', 'ugh', 'reaction'], source: 'giphy', art: { hue: 280, move: 'wobble', mouth: 'flat' } },
-  { id: 'a2', title: 'Mind blown', tags: ['mind', 'blown', 'explosion', 'wow', 'shocked'], source: 'giphy', art: { hue: 18, move: 'pulse', mouth: 'o' } },
-  { id: 'a3', title: 'This is fine', tags: ['fine', 'fire', 'calm', 'dog', 'chaos'], source: 'giphy', art: { hue: 8, move: 'wobble', mouth: 'smile' } },
-  { id: 'a4', title: 'Happy dance', tags: ['dance', 'happy', 'party', 'celebrate'], source: 'giphy', art: { hue: 150, move: 'bounce', mouth: 'grin' } },
+  { id: 'a1', title: 'Facepalm, slow and deep', tags: ['facepalm', 'disappointed', 'ugh', 'reaction'], source: 'openverse', art: { hue: 280, move: 'wobble', mouth: 'flat' } },
+  { id: 'a2', title: 'Mind blown', tags: ['mind', 'blown', 'explosion', 'wow', 'shocked'], source: 'openverse', art: { hue: 18, move: 'pulse', mouth: 'o' } },
+  { id: 'a3', title: 'This is fine', tags: ['fine', 'fire', 'calm', 'dog', 'chaos'], source: 'openverse', art: { hue: 8, move: 'wobble', mouth: 'smile' } },
+  { id: 'a4', title: 'Happy dance', tags: ['dance', 'happy', 'party', 'celebrate'], source: 'openverse', art: { hue: 150, move: 'bounce', mouth: 'grin' } },
   { id: 'a5', title: 'Slow clap', tags: ['clap', 'applause', 'bravo', 'sarcastic'], source: 'local', art: { hue: 200, move: 'pulse', mouth: 'smile' } },
-  { id: 'a6', title: 'Shrug it off', tags: ['shrug', 'whatever', 'idk', 'meh'], source: 'giphy', art: { hue: 50, move: 'wobble', mouth: 'flat' } },
-  { id: 'a7', title: 'Cat typing furiously', tags: ['cat', 'typing', 'work', 'keyboard', 'busy'], source: 'giphy', art: { hue: 320, move: 'bounce', mouth: 'o' } },
+  { id: 'a6', title: 'Shrug it off', tags: ['shrug', 'whatever', 'idk', 'meh'], source: 'openverse', art: { hue: 50, move: 'wobble', mouth: 'flat' } },
+  { id: 'a7', title: 'Cat typing furiously', tags: ['cat', 'typing', 'work', 'keyboard', 'busy'], source: 'openverse', art: { hue: 320, move: 'bounce', mouth: 'o' } },
   { id: 'a8', title: 'Ship it', tags: ['ship', 'release', 'deploy', 'launch', 'rocket'], source: 'local', art: { hue: 175, move: 'slide', mouth: 'grin' } },
-  { id: 'a9', title: 'Deal with it', tags: ['deal', 'sunglasses', 'cool', 'boss'], source: 'giphy', art: { hue: 240, move: 'slide', mouth: 'smile' } },
-  { id: 'b1', title: 'Spinning in disbelief', tags: ['disbelief', 'spin', 'dizzy', 'wow', 'no way'], source: 'giphy', art: { hue: 100, move: 'spin', mouth: 'o' } },
+  { id: 'a9', title: 'Deal with it', tags: ['deal', 'sunglasses', 'cool', 'boss'], source: 'openverse', art: { hue: 240, move: 'slide', mouth: 'smile' } },
+  { id: 'b1', title: 'Spinning in disbelief', tags: ['disbelief', 'spin', 'dizzy', 'wow', 'no way'], source: 'openverse', art: { hue: 100, move: 'spin', mouth: 'o' } },
   { id: 'b2', title: 'Nothing to see here', tags: ['nothing', 'see', 'walk', 'away', 'awkward'], source: 'local', art: { hue: 220, move: 'slide', mouth: 'flat' } },
-  { id: 'b3', title: 'Victory bounce', tags: ['win', 'victory', 'yes', 'celebrate', 'happy'], source: 'giphy', art: { hue: 40, move: 'bounce', mouth: 'grin' } },
-  { id: 'b4', title: 'Monday morning', tags: ['monday', 'tired', 'coffee', 'sleepy', 'ugh'], source: 'giphy', art: { hue: 260, move: 'pulse', mouth: 'flat' } },
-  { id: 'b5', title: 'Thumbs up, sort of', tags: ['ok', 'thumbs', 'approve', 'fine'], source: 'giphy', art: { hue: 130, move: 'bounce', mouth: 'smile' } },
-  { id: 'b6', title: 'Nervous laughter', tags: ['nervous', 'laugh', 'awkward', 'sweat'], source: 'giphy', art: { hue: 340, move: 'wobble', mouth: 'grin' } },
+  { id: 'b3', title: 'Victory bounce', tags: ['win', 'victory', 'yes', 'celebrate', 'happy'], source: 'openverse', art: { hue: 40, move: 'bounce', mouth: 'grin' } },
+  { id: 'b4', title: 'Monday morning', tags: ['monday', 'tired', 'coffee', 'sleepy', 'ugh'], source: 'openverse', art: { hue: 260, move: 'pulse', mouth: 'flat' } },
+  { id: 'b5', title: 'Thumbs up, sort of', tags: ['ok', 'thumbs', 'approve', 'fine'], source: 'openverse', art: { hue: 130, move: 'bounce', mouth: 'smile' } },
+  { id: 'b6', title: 'Nervous laughter', tags: ['nervous', 'laugh', 'awkward', 'sweat'], source: 'openverse', art: { hue: 340, move: 'wobble', mouth: 'grin' } },
   { id: 'b7', title: 'Confetti time', tags: ['confetti', 'party', 'celebrate', 'birthday'], source: 'local', art: { hue: 300, move: 'spin', mouth: 'grin' } },
   { id: 'p1', title: 'Cat staring into the camera', tags: ['cat', 'staring', 'photo', 'judging', 'reaction'], source: 'openverse', kind: 'image', art: { hue: 35, move: 'pulse', mouth: 'flat' } },
   { id: 'p2', title: 'Confused dog with sunglasses', tags: ['dog', 'confused', 'sunglasses', 'photo', 'meme'], source: 'openverse', kind: 'image', art: { hue: 210, move: 'wobble', mouth: 'o' } },
@@ -100,7 +100,7 @@ export class MockBridge implements Bridge {
   /** What the pretend clipboard holds, for tests. */
   clipboard: string | null = null;
   private env: Record<string, boolean> = {
-    GIPHY_API_KEY: false, TENOR_API_KEY: false, OPENAI_API_KEY: false, ANTHROPIC_API_KEY: false, GIFBOX_AI_KEY: false,
+    GIPHY_API_KEY: false, OPENAI_API_KEY: false, ANTHROPIC_API_KEY: false, GIFBOX_AI_KEY: false,
     GIFBOX_AI_URL: false, GIFBOX_AI_MODEL: false, GIFBOX_ANTHROPIC_MODEL: false, GIFBOX_IMAGE_MODEL: false,
     GIFBOX_FOLDER: false, GIFBOX_HOTKEY: false,
   };
@@ -217,7 +217,7 @@ export class MockBridge implements Bridge {
   }
 
   private skipped() {
-    return [{ provider: 'tenor', reason: 'needs TENOR_API_KEY' }];
+    return [{ provider: 'giphy', reason: 'needs GIPHY_API_KEY' }];
   }
 
   // ---- Bridge ---------------------------------------------------------------------------------------------------
@@ -229,7 +229,7 @@ export class MockBridge implements Bridge {
 
   async fresh(): Promise<SearchOut> {
     this.record('fresh', null, null, null, 'looked at what is new');
-    const hits = [...this.gifs_.values()].filter((g) => g.source === 'giphy' || g.source === 'local').reverse().map((g) => ({ ...g, score: 0 }));
+    const hits = [...this.gifs_.values()].filter((g) => g.source === 'openverse' || g.source === 'local').reverse().map((g) => ({ ...g, score: 0 }));
     return this.tick({ hits, skipped: this.skipped() });
   }
 
@@ -529,9 +529,6 @@ export class MockBridge implements Bridge {
       ready('GIFBOX_FOLDER')
         ? { level: 'ok', what: 'provider local', msg: 'ready, free' }
         : { level: 'warn', what: 'provider local', msg: 'folder ~/Pictures/gifs does not exist yet; nothing to search' },
-      ready('TENOR_API_KEY')
-        ? { level: 'ok', what: 'provider tenor', msg: 'ready, free' }
-        : { level: 'warn', what: 'provider tenor', msg: 'skipped: needs TENOR_API_KEY (set the variable to enable)' },
       ready('ANTHROPIC_API_KEY')
         ? { level: 'ok', what: 'ai anthropic', msg: 'ready' }
         : { level: 'warn', what: 'ai anthropic', msg: 'skipped: needs ANTHROPIC_API_KEY' },
@@ -556,7 +553,6 @@ export class MockBridge implements Bridge {
         { id: 'openverse', name: 'Openverse pictures', free: true, enabled: true },
         { id: 'giphy', name: 'Giphy', free: true, enabled: true },
         { id: 'local', name: 'My folder', free: true, enabled: true },
-        { id: 'tenor', name: 'Tenor', free: true, enabled: true },
       ],
       ais: [
         { id: 'anthropic', free: false, enabled: true },

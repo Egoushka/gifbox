@@ -55,7 +55,7 @@ describe('App', () => {
     input.value = 'facepalm';
     input.dispatchEvent(new Event('input'));
     await settle();
-    expect(el.querySelector('[data-testid=skipped]')?.textContent).toContain('TENOR_API_KEY');
+    expect(el.querySelector('[data-testid=skipped]')?.textContent).toContain('GIPHY_API_KEY');
   });
 
   it('says "No history yet" on the Taste screen when there is no history', async () => {
@@ -162,20 +162,20 @@ describe('App', () => {
     const { bridge, el, settle } = await mount();
     el.querySelector<HTMLButtonElement>('[data-testid=nav-settings]')!.click();
     await settle();
-    const input = el.querySelector<HTMLInputElement>('[data-testid=env-TENOR_API_KEY]')!;
-    input.value = 'test-tenor-value';
+    const input = el.querySelector<HTMLInputElement>('[data-testid=env-GIPHY_API_KEY]')!;
+    input.value = 'test-giphy-value';
     input.dispatchEvent(new Event('input'));
     el.querySelector<HTMLButtonElement>('[data-testid=env-save]')!.click();
     await settle();
-    expect((await bridge.defs()).env['TENOR_API_KEY']).toBe(true);
-    const clear = el.querySelector<HTMLButtonElement>('[data-testid=env-clear-TENOR_API_KEY]')!;
+    expect((await bridge.defs()).env['GIPHY_API_KEY']).toBe(true);
+    const clear = el.querySelector<HTMLButtonElement>('[data-testid=env-clear-GIPHY_API_KEY]')!;
     clear.click();
     await settle();
     expect(clear.textContent).toContain('Confirm clear');
-    expect((await bridge.defs()).env['TENOR_API_KEY']).toBe(true);
+    expect((await bridge.defs()).env['GIPHY_API_KEY']).toBe(true);
     clear.click();
     await settle();
-    expect((await bridge.defs()).env['TENOR_API_KEY']).toBe(false);
+    expect((await bridge.defs()).env['GIPHY_API_KEY']).toBe(false);
     expect(el.querySelector('[data-testid=env-saved]')?.textContent).toContain('cleared');
   });
 

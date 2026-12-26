@@ -22,10 +22,9 @@ const FIELD_GROUPS: FieldGroup[] = [
   {
     id: 'sources',
     title: 'GIF sources',
-    blurb: 'Free keys turn on Giphy and Tenor. Your local folder works without any key.',
+    blurb: 'A free key turns on Giphy. Your local folder works without any key.',
     fields: [
       { name: 'GIPHY_API_KEY', label: 'Giphy API key', secret: true, placeholder: 'Paste a Giphy key', hint: 'Free from developers.giphy.com.' },
-      { name: 'TENOR_API_KEY', label: 'Tenor API key', secret: true, placeholder: 'Paste a Tenor key', hint: 'Google Cloud key with the Tenor API enabled.' },
     ],
   },
   {

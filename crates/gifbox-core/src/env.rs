@@ -75,7 +75,6 @@ impl Env {
     pub fn field_names() -> &'static [&'static str] {
         &[
             "GIPHY_API_KEY",
-            "TENOR_API_KEY",
             "OPENAI_API_KEY",
             "ANTHROPIC_API_KEY",
             "GIFBOX_AI_KEY",
@@ -278,7 +277,7 @@ mod tests {
             &p,
             &[
                 ("GIPHY_API_KEY".into(), "new-secret-123".into()),
-                ("TENOR_API_KEY".into(), "tenor secret".into()),
+                ("GIFBOX_AI_KEY".into(), "second secret".into()),
                 ("NOT_ALLOWED".into(), "ignored".into()),
                 ("OPENAI_API_KEY".into(), String::new()),
             ],
@@ -292,7 +291,7 @@ mod tests {
         assert!(!text.contains("ignored"));
         let e = Env::load(&p);
         assert_eq!(e.get("GIPHY_API_KEY").as_deref(), Some("new-secret-123"));
-        assert_eq!(e.get("TENOR_API_KEY").as_deref(), Some("tenor secret"));
+        assert_eq!(e.get("GIFBOX_AI_KEY").as_deref(), Some("second secret"));
         let status = e.field_status();
         assert!(status.iter().any(|(n, set)| *n == "GIPHY_API_KEY" && *set));
         assert!(status
